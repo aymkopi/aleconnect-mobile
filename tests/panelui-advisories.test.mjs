@@ -202,3 +202,29 @@ test("a legacy report announces the same fallback title and reference it shows",
   const card = ActivityCard(ReportCard({ report, onPress() {} }).props);
   assert.match(card.props.accessibilityLabel, /^Reference pending, .*Legacy report.*Unread report update$/);
 });
+
+test("short and wrapped list titles reserve the same two-line space", async () => {
+  const code = await readFile(new URL("../src/components/activity-card.tsx", import.meta.url), "utf8");
+  const { ActivityCard } = evaluateComponent(code);
+  const props = { reference: "SO-001", metadata: "Tomorrow", onPress() {} };
+  const short = "Power restored";
+  const long = "Scheduled interruption across multiple areas of Legazpi City";
+  const titleNode = (title, height) => ActivityCard({ ...props, title, height }).props.children[1];
+  try {
+    for (const scale of [1, 1.1]) {
+      fontScale = scale;
+      for (const title of [short, long]) {
+        const node = titleNode(title);
+        assert.equal(node.props.numberOfLines, 2);
+        assert.equal(node.props.style.minHeight, 2 * Math.ceil(node.props.style.lineHeight * scale));
+      }
+      assert.equal(titleNode(short, 112).props.style.minHeight, undefined);
+    }
+    fontScale = 2;
+    const expanded = titleNode(long);
+    assert.equal(expanded.props.numberOfLines, undefined);
+    assert.equal(expanded.props.style.minHeight, undefined);
+  } finally {
+    fontScale = 1;
+  }
+});

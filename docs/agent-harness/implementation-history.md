@@ -1189,3 +1189,10 @@ Final gates: Staff85 focused tests, production TypeScript/Vite build and scoped 
 - Verification: The app suite passed 688 tests, with one skip. Types, scoped lint, harness and whitespace passed. Chromium fixtures at 320/393/834 px covered Home, advisory and Facebook routing, search tabs and report card labels in light/dark previews.
 - Remaining risks: No installed-device evidence for the integrated revision, including TalkBack and VoiceOver.
 - Next: Verify the exact Android and iOS candidate on devices before release.
+
+## 2026-12-03 — Align activity cards with mixed title lengths
+
+- Scope: Reserve two lines for standard-size list card titles, even when the title needs only one. Preserve Home's fixed carousel and content-driven wrapping at larger system text sizes.
+- Verification: 689 tests passed, one skipped; types, scoped lint and harness passed. At 320 px in Chromium, one- and two-line Facebook titles both used 40 px, their cards measured 106 px, and their dates aligned. The Home card stayed 112 px.
+- Remaining risks: Android and iOS installed-device acceptance remains pending.
+- Next: Revalidate the exact PR head before merge or release.
