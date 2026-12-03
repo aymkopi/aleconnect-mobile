@@ -1,5 +1,12 @@
 # Implementation history
 
+## 2026-12-03 — OCI provider disclosure alpha release
+
+- Scope: integrate PR 30 and publish the authorized Mobile OCI/retained-Aiven privacy disclosure as `v1.9.2-alpha.1` from `c280fc46b97b4c942c56c3f154db99d8023a7e14`; keep backups and devices untouched.
+- Verification: clean release run 47094768710 passed 680 tests with one skipped, TypeScript, lint, harness and both native builds. Downloaded Android code84 and unsigned iOS build84 match published checksums, contain both disclosure statements and the production API URL, and identify the merged source; Android package/signature match. [Task handoff](tasks/mobile-legal-documents.md#oci-provider-disclosure-release-december-3).
+- Remaining risks: no device tests or installs were requested; formal legal approval remains unverified. The iOS IPA is unsigned and does not support remote push; the alpha release is not an app-store publication. Local full-suite failures were environment-related; clean hosted checks passed.
+- Next: distribute the alpha through the normal authorized process when needed; preserve prior APKs, signing, backups, devices and queued work.
+
 ## 2026-12-03 — OCI provider disclosure and production verification
 
 - Scope: the user requested that Mobile identify the OCI database and acknowledge retained Aiven-hosted recovery copies. The bundled privacy document and its integrity test are updated in the isolated `oci-provider-disclosure` worktree; terms and the rest of the document are preserved. No production data or backups were changed.

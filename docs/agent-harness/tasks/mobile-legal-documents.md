@@ -1,5 +1,12 @@
 # Mobile legal documents
 
+## OCI provider disclosure release (December 3)
+
+- User authorized integration and release without device tests, while preserving backups and device data. PR 30 merged as `c280fc46b97b4c942c56c3f154db99d8023a7e14`; GitHub alpha tag `v1.9.2-alpha.1` points to that exact commit.
+- Release [v1.9.2-alpha.1](https://github.com/aymkopi/aleconnect-mobile/releases/tag/v1.9.2-alpha.1): Android code84 APK SHA256 `d5dc8262a69f9688b050b5bb08b510970e4d3dd87ee928742881bb80fc0b3fbc`; unsigned iOS build84 IPA SHA256 `134dd6661970ac69ef9b8fb380119e725d380b3c32211ab552919485a6e6c482`. Downloaded checksums and release metadata agree. Both bundles contain the OCI and retained-Aiven disclosures and production API URL. The APK's original certificate, package and v2 signature independently match; the workflow also verifies runtime, signer, native libraries and alignment.
+- [Release run 47094768710](https://github.com/aymkopi/aleconnect-mobile/actions/runs/47094768710) and both PR checks passed. Its clean full suite has 681 tests: 680 passed, one skipped, zero failed; typecheck, lint, harness and Android/iOS builds passed. The local full suite could not pass with incomplete shared dependencies and a missing generated map worker, but the clean hosted suite passed.
+- The iOS IPA is unsigned and lacks remote push support; it is not a store distribution. Device acceptance was expressly excluded. No app was installed and no backup, database or device data was changed. The public-repository workflow used standard GitHub-hosted runners; no paid service was created. Formal legal approval and actual installed-device behavior remain unverified.
+
 ## OCI provider disclosure update (December 3)
 
 - Scope: update the bundled Privacy Policy to identify OCI MySQL HeatWave as the active database and disclose earlier Aiven-hosted copies retained for migration recovery. The app continues to access the database through authorized APIs. The user expressly requested this factual update; it does not assert a new effective date, retention period, or legal approval.
