@@ -292,11 +292,11 @@
       },
       {
         "type": "paragraph",
-        "text": "Aiven-hosted MySQL"
+        "text": "Oracle Cloud Infrastructure (OCI) MySQL HeatWave and retained Aiven-hosted MySQL data"
       },
       {
         "type": "paragraph",
-        "text": "Stores supporting account, report, operational, notification, and audit records. The mobile app accesses authorized APIs rather than the database directly."
+        "text": "OCI MySQL HeatWave stores supporting account, report, operational, notification, and audit records. Earlier Aiven-hosted database copies are retained for migration recovery. The mobile app accesses authorized APIs rather than connecting directly to either database."
       },
       {
         "type": "paragraph",

@@ -8,10 +8,13 @@ import ts from "typescript";
 test("bundled legal documents preserve the selected application text without company review notes", async () => {
   const documents = JSON.parse(await readFile(new URL("../src/features/legal/legal-documents.json", import.meta.url), "utf8"));
   const expected = {
-    privacy: ["Privacy Policy", 130, 16, "6e3cf71bc0db9960a75571323ae7e1c6f2e1cd3fc7636b38bc52d82dd7f500d6"],
+    privacy: ["Privacy Policy", 130, 16, "1ffcbe241d4e7c69d4327f18a508d3516b3258b65b638b1d8df7d5a990e9caf6"],
     terms: ["Terms of Use", 99, 21, "8e74718bbd0daa78213fb9cd8e1f0d943a73d3240d37406f9357f3e5d5fdc3ca"],
   };
   assert.deepEqual(Object.keys(documents).sort(), ["privacy", "terms"]);
+  const privacyText = documents.privacy.blocks.map(block => block.text).join("\n");
+  assert.match(privacyText, /Oracle Cloud Infrastructure \(OCI\) MySQL HeatWave/);
+  assert.match(privacyText, /Aiven-hosted database copies are retained for migration recovery/);
   for (const [key, [title, count, sections, digest]] of Object.entries(expected)) {
     const document = documents[key];
     assert.equal(document.title, title);
