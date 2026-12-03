@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import { manualRefreshHarness } from "./manual-refresh-harness.mjs";
 
-async function renderAdvisories(feed, query = "", tab = "all") {
+async function renderAdvisories(feed, query = "", tab = "all", dimensions = { width: 393, fontScale: 1 }) {
   let slot = 0;
   const state = [false, query, tab];
   const calls = [];
@@ -14,7 +14,7 @@ async function renderAdvisories(feed, query = "", tab = "all") {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react": { useRef: value => ({ current: value }), useState: () => { const i = slot++; return [state[i], value => { state[i] = typeof value === "function" ? value(state[i]) : value; }]; } },
     "@/context/app-guide-context": { GuideStep: "View" },
-    "react-native": { View: "View", FlatList: "FlatList" },
+    "react-native": { View: "View", FlatList: "FlatList", useWindowDimensions: () => dimensions },
     "expo-router": { useRouter: () => ({ push: path => calls.push(path) }) },
     "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     "lucide-react-native": { Megaphone: "Megaphone", Search: "Search" },
@@ -54,6 +54,17 @@ test("shared search blur accepts native and web focused-input APIs", async () =>
   assert.equal(readHolder({ currentlyFocusedInput: () => input }), input);
   assert.equal(readHolder({ currentlyFocusedField: () => input }), input);
   assert.equal(readHolder({ currentlyFocusedInput: () => null, currentlyFocusedField: () => null }), null);
+});
+
+test("advisory filters compact at narrow widths and scroll at large text sizes", async () => {
+  for (const [fontScale, scrollable, padding] of [[1, false, "px-1"], [2, true, "px-3"]]) {
+    const view = await renderAdvisories(base, "", "all", { width: 320, fontScale });
+    const header = view.list.props.ListHeaderComponent;
+    assert.equal(view.find(header, "Tabs.List")[0].props.scrollable, scrollable);
+    const triggers = view.find(header, "Tabs.Trigger");
+    assert.deepEqual(triggers.map(item => item.props.children), ["All", "Advisories", "ALECO feed"]);
+    assert.ok(triggers.every(item => item.props.className.endsWith(padding)));
+  }
 });
 
 test("first-load failure offers retry and never reports an empty feed", async () => {

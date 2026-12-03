@@ -1181,3 +1181,18 @@ Final gates: Staff85 focused tests, production TypeScript/Vite build and scoped 
 - Verification: focused tests, scoped lint, read-only review and160browser layout cases; candidate full-suite/type evidence and baseline dependency limits are in the [handoff](tasks/child-app-header.md).
 - Remaining risks: native Android/iOS rendering and gestures are unverified. Saved reports, queues, tested APKs and unrelated primary work are preserved; no native release or deployment.
 - Next: source-only PR integration with CI skipped, then separate native inspection.
+
+## 2026-12-03 — Reconcile shared consumer cards with current Mobile
+
+- Scope: Carry PR #27 forward without removing current-master changes. Restore report locations and separate advisory feeder details; give Facebook, advisory and report cards a shared layout.
+- Refinements: Keep the standard Home card height, make room for system text scaling, let list details wrap at larger sizes and include the shown status, topic or importance in accessible names. Keep the existing known-outage route, avoid false detail rows, and fit feed, search and Reports filter labels on narrow screens.
+- Verification: The app suite passed 688 tests, with one skip. Types, scoped lint, harness and whitespace passed. Chromium fixtures at 320/393/834 px covered Home, advisory and Facebook routing, search tabs and report card labels in light/dark previews.
+- Remaining risks: No installed-device evidence for the integrated revision, including TalkBack and VoiceOver.
+- Next: Verify the exact Android and iOS candidate on devices before release.
+
+## 2026-12-03 — Align activity cards with mixed title lengths
+
+- Scope: Reserve two lines for standard-size list card titles, even when the title needs only one. Preserve Home's fixed carousel and content-driven wrapping at larger system text sizes.
+- Verification: 689 tests passed, one skipped; types, scoped lint and harness passed. At 320 px in Chromium, one- and two-line Facebook titles both used 40 px, their cards measured 106 px, and their dates aligned. The Home card stayed 112 px.
+- Remaining risks: Android and iOS installed-device acceptance remains pending.
+- Next: Revalidate the exact PR head before merge or release.

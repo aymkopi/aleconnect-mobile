@@ -51,7 +51,7 @@ import {
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { GuideStep } from "@/context/app-guide-context";
-import { FlatList, View } from "react-native";
+import { FlatList, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   compareFixtureReports,
@@ -90,6 +90,9 @@ const filterTitles = {
 };
 type FilterView = keyof typeof filterTitles;
 export default function ReportsScreen() {
+  const { width, fontScale } = useWindowDimensions();
+  const scrollTabs = fontScale > 1.15;
+  const compactTabs = width < 360 && !scrollTabs;
   const focused = useIsFocused();
   const router = useRouter();
   const insets = useSafeAreaInsets(),
@@ -317,7 +320,7 @@ export default function ReportsScreen() {
           <SearchField
             value={query}
             onChangeText={setQuery}
-            placeholder="Search your reports"
+            placeholder="Search reports"
           />
         </GuideStep>
         <GuideStep chapter="reports" target="filters" onActivate={() => scrollRef.current?.scrollToOffset({ offset: 0, animated: false })}>
@@ -353,12 +356,12 @@ export default function ReportsScreen() {
         variant="pill"
         size="sm"
       >
-        <Tabs.List className="gap-1 min-h-12 items-center">
+        <Tabs.List scrollable={scrollTabs} className="gap-1 min-h-12 items-center">
           {(["all", "open", "resolved"] as const).map((value) => (
             <Tabs.Trigger
               key={value}
               value={value}
-              className="min-h-8 py-1 px-2 gap-1"
+              className={compactTabs ? "min-h-8 py-1 px-0.5 gap-1" : "min-h-8 py-1 px-2 gap-1"}
               badge={
                 <Badge
                   variant="secondary"
