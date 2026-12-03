@@ -1,7 +1,9 @@
 import { Asset } from "expo-asset";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler, Image, Pressable, View } from "react-native";
-import { useFocusEffect, useNavigation, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { ServiceRequestFields } from "@/features/services/service-request-fields";
+import { selectServiceRequest } from "@/features/services/service-request-contract";
 import { useAppGuide } from "@/context/app-guide-context";
 import { toast } from "@/components/panelui/toast";
 import {
@@ -57,6 +59,12 @@ import {
 } from "./data";
 import { ReportPage } from "./components/report-page";
 import { ReportReceipt } from "./report-receipt";
+import { KnownOutageChoice } from "./known-outage-choice";
+import { useScopedRead } from "@/hooks/use-scoped-read";
+import { fetchServiceStatus } from "@/services/service-status";
+import {createOutageCapture,outageCaptureKey,matchingOutageNotices} from './outage-capture';
+import {getAuthTokenRevision} from '@/services/api';
+import type { ServiceStatus } from "@/features/home/service-status-contract";
 import { EvidencePhotoViewer } from "./components/evidence-photo-viewer";
 import {
   creationStepErrors,
@@ -82,6 +90,7 @@ import { useConsumerAccount } from "@/hooks/use-consumer-account";
 import { useConsumerProfile } from "@/hooks/use-consumer-profile";
 import { createLocalReportId, enqueueReport } from "@/services/report-queue";
 import { fetchComplaintMeta } from "@/services/reports";
+import { isConsumerReadTransportError } from "@/services/consumer-account-cache";
 import {
   deleteEvidencePhoto,
   prepareEvidencePhoto,
@@ -174,6 +183,8 @@ function draftHasContent(form: ComplaintFormState) {
 }
 
 export default function NewReportScreen() {
+  const { serviceRequest: requestedServiceKind } = useLocalSearchParams<{serviceRequest?: string}>();
+  const preselectedService = useRef("");
   const { guide, stopGuide } = useAppGuide();
   const router = useRouter(),
     navigation = useNavigation();
@@ -181,6 +192,7 @@ export default function NewReportScreen() {
   const {
     accountContext,
     selectedServiceAccountId,
+    isStale: accountStale,
     isLoading: accountLoading,
     refreshConsumerAccount,
   } = useConsumerAccount();
@@ -201,6 +213,9 @@ export default function NewReportScreen() {
   ]);
   const [step, setStep] = useState<CreationStep>(1),
     [editingReview, setEditingReview] = useState(false);
+  const [outageChoice, setOutageChoice] = useState<{ scopeKey: string; status: Extract<ServiceStatus, { enabled: true }> } | null>(null);
+  const outageCapture=useRef(createOutageCapture(fetchServiceStatus));
+  const [separateOutageDraft,setSeparateOutageDraft]=useState<string|null>(null);
   const [form, setForm] = useState<ComplaintFormState>({
     ...initialComplaintForm,
   });
@@ -210,6 +225,13 @@ export default function NewReportScreen() {
     [metaRetry, setMetaRetry] = useState(0);
   const [selectedAccount, setSelectedAccount] = useState<string | null>(null),
     [scope, setScope] = useState<ReportDraftScope | null>(null);
+  useEffect(() => {
+    const selected = selectServiceRequest(meta.serviceRequestKinds ?? [], requestedServiceKind);
+    const key = `${selectedAccount}:${requestedServiceKind}`;
+    if (metaLoading || !selected || preselectedService.current === key) return;
+    preselectedService.current = key;
+    setForm(current => ({ ...changeReportIssue(current, selected.categoryId, selected.typeId), serviceRequestKind: selected.kind, requestedServiceDate: "" }));
+  }, [meta, metaLoading, requestedServiceKind, selectedAccount]);
   const [attempted, setAttempted] = useState(false),
     [submitError, setSubmitError] = useState<string | null>(null),
     [submitting, setSubmitting] = useState(false);
@@ -269,7 +291,9 @@ export default function NewReportScreen() {
     scopeCurrent &&
     !metaLoading &&
     hasCurrentReportContract(meta) &&
-    (fixtures || (!accountLoading && !profileLoading && !profileError));
+    (fixtures || (!accountLoading && !profileLoading &&
+      Boolean(accountContext?.authorizedServiceAccountIds.includes(accountId ?? "")) && profile?.profileId === accountId &&
+      (!profileError || isConsumerReadTransportError(profileError))));
   const stale = Boolean(
     scope &&
     (scope.principalId !== currentScope.principalId ||
@@ -402,6 +426,10 @@ export default function NewReportScreen() {
     (item) => item.categoryId === form.categoryId,
   );
   const options = filterComplaintOptions(meta, issueQuery, issueView === "type" ? form.categoryId : undefined);
+  const outageScope={principalId:currentScope.principalId!,identityUserId:currentScope.identityUserId!,accessRevision:currentScope.accessRevision,serviceAccountId:accountId!};
+  const outageScopeKey=outageCaptureKey(reportId.current,String(getAuthTokenRevision()),outageScope);
+  const shouldCheckOutage=!fixtures&&step===2&&accountReady&&type?.knownOutageEligible===true&&accountContext?.capabilities.areaOutageStatus&&separateOutageDraft!==outageScopeKey;
+  const outageRead=useScopedRead(shouldCheckOutage?outageScopeKey:null,()=>outageCapture.current.read(outageScopeKey,outageScope));
   const errors = validateReportForm(form, category, type, meta),
     stepErrors = creationStepErrors(step, errors, accountReady);
   const summaryErrors = step === 5 ? [] : stepErrors.filter(message => step !== 3 || message !== errors.purok);
@@ -460,6 +488,7 @@ export default function NewReportScreen() {
     else setConfirm("discard");
   }, [form, leave, closeDraft, receipt]);
   const back = useCallback(() => {
+    if (outageChoice) { setOutageChoice(null); return; }
     if (submitting && fixtures) {
       setSubmitting(false);
       return;
@@ -493,6 +522,7 @@ export default function NewReportScreen() {
     setEditingReview(false);
     setAttempted(false);
   }, [
+    outageChoice,
     mapOpen,
     viewerIndex,
     confirm,
@@ -552,7 +582,8 @@ export default function NewReportScreen() {
     setAttempted(false);
   };
   const applyIssue = (categoryId: string, typeId: string) => {
-    setForm(current => changeReportIssue(current, categoryId, typeId));
+    const selected = meta.serviceRequestKinds?.find(item => item.typeId === typeId && item.categoryId === categoryId);
+    setForm(current => ({ ...changeReportIssue(current, categoryId, typeId), serviceRequestKind: selected?.kind ?? null }));
     setAttempted(false);
   };
   const selectIssue = (categoryId: string, typeId: string) => {
@@ -793,6 +824,11 @@ export default function NewReportScreen() {
       if (types.length !== 1 || !form.typeId) { setIssueView("type"); setAttempted(false); return; }
     }
     if (stepErrors.length) return;
+    if(shouldCheckOutage&&outageRead.busy)return;
+    if (step === 2 && shouldCheckOutage && scopeCurrent && outageRead.data?.enabled && outageRead.data.canAcknowledge && matchingOutageNotices(outageRead.data).length) {
+      setOutageChoice({scopeKey:outageScopeKey,status:outageRead.data});
+      return;
+    }
     if (step === 6) {
       void submit();
       return;
@@ -924,6 +960,9 @@ export default function NewReportScreen() {
       </ReportPage>
     );
 
+  if (outageChoice?.scopeKey === outageScopeKey && scopeCurrent && accountContext && session && accountId)
+    return <KnownOutageChoice key={outageChoice.scopeKey} initialStatus={outageChoice.status} scope={{principalId:session.user.id,identityUserId:accountContext.identityUserId,accessRevision:accountContext.accessRevision,authorizedServiceAccountIds:accountContext.authorizedServiceAccountIds}} serviceAccountId={accountId} accountLabel={accountLabel+(form.accountNumber?' · •••• '+form.accountNumber.slice(-4):'')} locationLabel={[profile?.purokOrStreet,meta.barangays.find(item=>item.code===profile?.barangayPsgc)?.name,meta.municipalities.find(item=>item.code===profile?.municipalityCode)?.name].filter(Boolean).join(', ')} onBack={()=>setOutageChoice(null)} onReview={async()=>{outageCapture.current.invalidate(outageScopeKey);const value=await outageCapture.current.read(outageScopeKey,outageScope);if(mounted.current&&isDraftScopeCurrent(scope,latest.current.currentScope)&&latest.current.accountId===accountId){await outageRead.reload();}return value}} onContinue={()=>{setSeparateOutageDraft(outageScopeKey);setOutageChoice(null);setStep(nextCreationStep(step,editingReview));setEditingReview(false);setAttempted(false)}} onHome={()=>leave('/home')}/>;
+
   if (receipt && scopeCurrent)
     return (
       <ReportReceipt
@@ -985,7 +1024,7 @@ export default function NewReportScreen() {
             {step === 6 ? (
               <Text size="xs" muted>
                 By submitting, you confirm these details are accurate and agree to the{" "}
-                <Text size="xs" className="text-primary" accessibilityRole="link" onPress={() => router.push("/legal/terms")}>Terms and Conditions</Text>{" "}
+                <Text size="xs" className="text-primary" accessibilityRole="link" onPress={() => router.push("/legal/terms")}>Terms of Use</Text>{" "}
                 and{" "}<Text size="xs" className="text-primary" accessibilityRole="link" onPress={() => router.push("/legal/privacy")}>Privacy Policy</Text>.
               </Text>
             ) : null}
@@ -1004,8 +1043,8 @@ export default function NewReportScreen() {
               ) : null}
               <Button
                 className="flex-1 rounded-2xl"
-                loading={submitting}
-                disabled={metaLoading || stale || pickerBusy || !accountReady}
+                loading={submitting||!!(shouldCheckOutage&&outageRead.busy)}
+                disabled={metaLoading || stale || pickerBusy || !accountReady||!!(shouldCheckOutage&&outageRead.busy)}
                 onPress={continueStep}
               >
                 {editingReview
@@ -1076,7 +1115,7 @@ export default function NewReportScreen() {
                       Loading account details
                     </Text>
                   </View>
-                ) : profileError ? (
+                ) : profileError && (!profile || !isConsumerReadTransportError(profileError)) ? (
                   <>
                     <Text
                       accessibilityRole="alert"
@@ -1092,6 +1131,8 @@ export default function NewReportScreen() {
                       Retry account details
                     </Button>
                   </>
+                ) : accountStale || (profile && profileError && isConsumerReadTransportError(profileError)) ? (
+                  <Text muted size="sm" accessibilityLiveRegion="polite">Offline. Your report will send when connected.</Text>
                 ) : null}
                 {accountReady && !(fixtures ? selected?.accountNumber : profile?.accountNumber) ? <Input
                     label="Account number"
@@ -1291,12 +1332,15 @@ export default function NewReportScreen() {
                 <Input
                   label="Purok / street"
                   isRequired
+                  maxLength={reportLimits.purok}
                   errorMessage={attempted ? errors.purok : undefined}
                   value={form.purok}
                   onChangeText={(value) => update("purok", value)}
                 />
                 <Input
                   label="Landmark (optional)"
+                  maxLength={reportLimits.landmark}
+                  errorMessage={attempted ? errors.landmark : undefined}
                   value={form.landmark}
                   onChangeText={(value) => update("landmark", value)}
                 />
@@ -1304,6 +1348,7 @@ export default function NewReportScreen() {
             ) : null}
             {step === 4 ? (
               <>
+                {form.serviceRequestKind ? <ServiceRequestFields kind={form.serviceRequestKind} requirements={meta.serviceRequestKinds?.find(item => item.kind === form.serviceRequestKind)?.requirements} requestedDate={form.requestedServiceDate ?? ""} onChange={value => setForm(current => ({ ...current, requestedServiceDate: value }))} error={attempted ? errors.requestedServiceDate : undefined} disabled={submitting} /> : null}
                 <Heading>Describe the issue</Heading>
                 {textField(
                   "categoryDescription",
@@ -1450,6 +1495,7 @@ export default function NewReportScreen() {
                     Requested action
                   </Text>
                   <Text size="sm">{form.desiredAction || "Not specified"}</Text>
+                  {form.serviceRequestKind ? <><Text size="xs" muted>Requested service date (not confirmed)</Text><Text size="sm">{form.requestedServiceDate || "No preference provided"}</Text></> : null}
                 </View>
                 <View className="rounded-xl bg-card p-3 gap-2">
                   <EditRow

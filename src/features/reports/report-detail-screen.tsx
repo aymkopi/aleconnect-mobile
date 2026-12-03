@@ -1,6 +1,9 @@
 import { DataNotice, DataState } from "@/components/data-state";
 import { appScrollableBottomPadding } from "@/components/floating-app-bar";
 import { Button } from "@/components/panelui/button";
+import { ConsumerUpdatesSection } from "./consumer-updates-section";
+import { ConsumerRatingAction } from './consumer-rating-action';
+import { ServiceRequestProgressCard } from "@/features/services/service-request-fields";
 import { Skeleton } from "@/components/panelui/skeleton";
 import { Text } from "@/components/panelui/text";
 import { toast } from "@/components/panelui/toast";
@@ -222,7 +225,7 @@ function ServiceUpdateView({
   );
 }
 
-export default function ReportDetailScreen() {
+export default function ReportDetailScreen({ followUp = false }: { followUp?: boolean } = {}) {
   const router = useRouter();
   const focused = useIsFocused();
   const params = useLocalSearchParams<{
@@ -382,9 +385,10 @@ export default function ReportDetailScreen() {
     void reload(true);
   }, [scope, fixtures, report, reload]);
   const handleBack = useCallback(() => {
+    if (followUp) { router.dismissTo({ pathname: "/reports/[id]", params: { id, ...(serviceAccountId ? { serviceAccountId } : {}) } }); return; }
     if (router.canGoBack()) router.back();
     else router.replace("/reports");
-  }, [router]);
+  }, [router, followUp, id, serviceAccountId]);
   useFocusEffect(
     useCallback(() => {
       if (scope && lastFocus.current === scope) void reload();
@@ -452,10 +456,14 @@ export default function ReportDetailScreen() {
         ? "This service account is no longer linked. Return to your reports to select an available account."
         : "Your account access could not be confirmed. Try again.";
 
+  if (followUp && report && !fixtures && session && accountContext && report.serviceAccountId && accountContext.authorizedServiceAccountIds.includes(report.serviceAccountId)) {
+    return <ConsumerUpdatesSection key={`${scope}:follow-up`} screen ticketId={report.id} serviceAccountId={report.serviceAccountId} scope={{ principalId: session.user.id, identityUserId: accountContext.identityUserId, accessRevision: accountContext.accessRevision, authorizedServiceAccountIds: accountContext.authorizedServiceAccountIds }} featureAvailable={accountContext.capabilities.reportUpdates === true} retired={Boolean(report.closurePolicy)} serviceFeedbackAvailable={accountContext.capabilities.serviceFeedback===true} active={focused} ticketNumber={report.ticketNumber} title={report.title} onBack={handleBack} />;
+  }
   return (
     <ReportPage
-      title="Ticket details"
+      title={followUp ? "Follow-up" : "Ticket details"}
       onBack={handleBack}
+      headerAction={!fixtures&&report&&session&&accountContext&&report.serviceAccountId&&accountContext.authorizedServiceAccountIds.includes(report.serviceAccountId)?<ConsumerRatingAction key={`${scope}:rating`} ticketId={report.id} serviceAccountId={report.serviceAccountId} scope={{principalId:session.user.id,identityUserId:accountContext.identityUserId,accessRevision:accountContext.accessRevision,authorizedServiceAccountIds:accountContext.authorizedServiceAccountIds}} available={accountContext.capabilities.serviceFeedback===true} ticketNumber={report.ticketNumber} closurePolicy={report.closurePolicy} refreshRequest={refreshing} onClosed={()=>{if(scopeRef.current===scope){requestReportRevalidation(session.user.id);void reload(true);}}}/>:undefined}
       refreshing={refreshing}
       onRefresh={refresh}
     >
@@ -616,6 +624,10 @@ export default function ReportDetailScreen() {
               />
             ) : null}
           </View>
+
+          {!fixtures && session && accountContext && report.serviceAccountId && accountContext.authorizedServiceAccountIds.includes(report.serviceAccountId) ? <ConsumerUpdatesSection key={`${scope}:consumer-updates`} ticketId={report.id} serviceAccountId={report.serviceAccountId} scope={{ principalId: session.user.id, identityUserId: accountContext.identityUserId, accessRevision: accountContext.accessRevision, authorizedServiceAccountIds: accountContext.authorizedServiceAccountIds }} featureAvailable={accountContext.capabilities.reportUpdates === true} retired={Boolean(report.closurePolicy)} serviceFeedbackAvailable={accountContext.capabilities.serviceFeedback === true} active={focused} ticketNumber={report.ticketNumber} title={report.title} refreshRequest={refreshing} onOpen={() => router.push({ pathname: "/reports/follow-up", params: { id: report.id, serviceAccountId: report.serviceAccountId! } })} /> : null}
+          {report.closurePolicy&&["resolved","closed"].includes(report.status??"")?<View className="gap-2">{report.status==="resolved"&&report.closurePolicy.closesAt?<Text size="xs" muted>Closes {formatReportDate(report.closurePolicy.closesAt)}</Text>:null}<Button variant="outline" onPress={()=>router.push("/reports/new")}>Report another issue</Button></View>:null}
+          {report.serviceRequest ? <ServiceRequestProgressCard value={report.serviceRequest} /> : null}
           <View className="gap-2">
             <Text weight="medium" size="sm">
               Evidence

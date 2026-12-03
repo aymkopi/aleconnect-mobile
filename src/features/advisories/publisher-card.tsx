@@ -13,13 +13,16 @@ export function PublisherCard({ item, onPress, height }: {
       : schedule
         ? formatManilaAdvisoryInterruptionRange(schedule.start, schedule.end) ?? "Schedule not announced"
         : "Published: " + formatManilaDateTime(item.publishedAt);
-    return <ActivityCard reference={item.controlNumber ?? "ALECO advisory"}
+    const important = ["high", "critical"].includes(item.severity);
+    return <ActivityCard reference={item.controlNumber?.trim() || "ALECO advisory"}
       title={advisoryCardTitle(item)} metadata={metadata} height={height} onPress={onPress}
-      footer={item.audience?.trim() || "Read full advisory"}
-      badge={["high", "critical"].includes(item.severity) ? <Badge size="xs" variant="destructive">Important</Badge> : undefined} />;
+      footer={item.audience?.trim()} badgeLabel={important ? "Important" : undefined}
+      badge={important ? <Badge size="xs" variant="destructive">Important</Badge> : undefined} />;
   }
-  const title = item.message.split(/[.!?\n]/)[0] || "ALECO update";
-  return <ActivityCard reference={item.pageName ?? "ALECO"} title={title}
+  const firstLine = item.message.trim().split(/\r?\n/, 1)[0];
+  const title = firstLine.split(/[.!?](?=\s)/, 1)[0].trim() || "ALECO update";
+  const topic = item.topic?.trim() ? updateTopicLabel(item.topic.trim()) : undefined;
+  return <ActivityCard reference={item.pageName?.trim() || "ALECO"} title={title}
     metadata={parseApiInstant(item.publishedAt) ? "Published: " + formatManilaDateTime(item.publishedAt) : "Facebook post"} height={height} onPress={onPress}
-    badge={item.topic ? <Badge size="xs" variant="info">{updateTopicLabel(item.topic)}</Badge> : undefined} />;
+    badgeLabel={topic} badge={topic ? <Badge size="xs" variant="info">{topic}</Badge> : undefined} />;
 }

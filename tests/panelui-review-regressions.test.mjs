@@ -76,6 +76,9 @@ async function load(file, mocks) {
       },
     }).outputText,
   )((id) => {
+    if (id === "@/services/consumer-account-cache") return { readConsumerAccountCache: async () => null, writeConsumerAccountCache: async () => {}, clearConsumerAccountCache: async () => {}, isConsumerReadTransportError: error => error instanceof TypeError || error?.status >= 500 };
+    if (id === "@/hooks/use-consumer-profile" && !mocks[id]) return { warmConsumerProfileCache: async () => {}, clearConsumerProfileCaches: async () => {} };
+    if (id === "@/services/reports" && !mocks[id]) return { fetchComplaintMeta: async () => {} };
     if (id === "@/hooks/use-manual-refresh") return manualRefresh;
     if (id === "@/context/app-guide-context") return { GuideStep: "View", useAppGuide: () => ({ guide: null, stopGuide: () => {} }) };
     if (id === "@/context/guest-access-context") return { useGuestAccess: () => ({ guest: false, openFeature: () => {}, requestSignIn: () => {} }) };
@@ -128,6 +131,7 @@ test("consumer snapshots are hidden synchronously on principal switch, late comp
   }
   render();
   h.flush();
+  await tick();
   requests[0].resolve({
     identityUserId: "canonical-A",
     authorizedServiceAccountIds: ["service"],
@@ -279,6 +283,7 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
       useVisualPreview: () => ({ fixtures: false }),
     },
     "@/hooks/use-scoped-read": { useScopedRead: () => ({ data: { items, isStale }, error: readError }) },
+    "@/features/advisories/publisher-card": { PublisherCard: "PublisherCard" },
     "@/components/panelui/carousel": {
       Carousel: Object.assign(() => null, {
         Content: "CarouselContent",
@@ -318,15 +323,18 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
     nodes(scroll()).find(n => n.type === "CarouselContent");
   assert.equal(content().props.style.height, 112, "every slide follows the compact advisory reference height");
   fontScale = 1.5;
-  assert.equal(content().props.style.height, 112, "carousel retains its fixed advisory height");
+  const largeCardHeight = content().props.style.height;
+  assert.ok(largeCardHeight > 112, "carousel reserves extra room for larger text");
+  assert.equal(nodes(content()).filter(n => n.type === "PublisherCard").length, 2);
+  assert.ok(nodes(content()).filter(n => n.type === "PublisherCard").every(n => n.props.height === largeCardHeight));
   isStale = true;
   assert.ok(nodes(scroll()).some(n => n.props?.children === "Saved"));
   readError = new Error("Offline");
   assert.ok(nodes(scroll()).some(n => n.props?.children === "Refresh failed"));
   assert.ok(nodes(scroll()).some(n => n.props?.accessibilityLabel === "Retry loading ALECO updates"));
-  assert.equal(content().props.style.height, 112, "offline notices use the heading rather than consuming card space");
+  assert.equal(content().props.style.height, largeCardHeight, "offline notices use the heading rather than consuming card space");
   items = [{ kind: "advisory", id: "c" }];
-  assert.equal(content().props.style.height, 112, "removing cards preserves the shared height");
+  assert.equal(content().props.style.height, largeCardHeight, "removing cards preserves the shared height");
 });
 
 test("Reports fixtures render without unsupported Hermes Array.toSorted", async () => {
@@ -1205,19 +1213,23 @@ test("notification toast uses readable neutral text while its indicator retains 
   }
 });
 
-test("legal notice return preserves report navigation and normal profile return", async () => {
-  const h = hooks(), calls = [];
+test("legal entry points share the sheet with report and profile return contexts", async () => {
+  const h = hooks();
   const module = await load("src/features/profile/support-screen.tsx", {
     react: h.react, "react/jsx-runtime": jsx, "react-native": { View: "View", Linking: {} },
-    "expo-router": { useRouter: () => ({ canGoBack: () => true, back: () => calls.push("back"), replace: route => calls.push(["replace", route]), dismissTo: route => calls.push(["dismissTo", route]) }) },
+    "expo-router": { useRouter: () => ({}) },
+    "@/features/legal/legal-document-screen": { LegalDocumentScreen: "LegalDocumentScreen" },
     "@/components/panelui/button": { Button: "Button" }, "@/components/panelui/text": { Text: "Text" },
     "@/hooks/use-app-colors": { useAppColors: () => ["blue"] }, "@/features/reports/components/report-page": { ReportPage: "ReportPage" },
   });
   h.start(); const legal = module.SupportScreen({ kind: "terms", returnToReport: true });
-  assert.equal(legal.props.footer.props.children, "Back to report"); legal.props.footer.props.onPress();
+  assert.equal(legal.type, "LegalDocumentScreen");
+  assert.equal(legal.props.kind, "terms");
+  assert.equal(legal.props.returnToReport, true);
   h.start(); const profile = module.SupportScreen({ kind: "privacy" });
-  assert.equal(profile.props.footer.props.children, "Back to Account"); profile.props.footer.props.onPress();
-  assert.deepEqual(calls, ["back", ["dismissTo", "/profile"]]);
+  assert.equal(profile.type, "LegalDocumentScreen");
+  assert.equal(profile.props.kind, "privacy");
+  assert.equal(profile.props.returnToReport, false);
 });
 
 test("default compact tabs retain their 48-point touch target", async () => {

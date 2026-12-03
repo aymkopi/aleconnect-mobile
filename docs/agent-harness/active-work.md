@@ -1,6 +1,17 @@
 # Active work
 
-- [Mobile service UX](tasks/mobile-service-ux.md): Staff59/Mobile26 merged;27-type migration and Staff-first API deployment verified. PR27 unifies Report/Advisory/Facebook cards with equal padding and restores Report locations/separate Advisory feeder rows; Figma and the exact unpublished tablet APK verify. No Actions/releases; PR27 is open for review.
+- [Ticket closure and offline reporting](tasks/ticket-closure-offline.md): closure rollout recorded; Mobile1.9.1-alpha.1/code83 fixes native0% map startup. Xiaomi download/Ready/restart/app-offline rendering and zoom pass; exact APK installed/saved, source8477e1e pushed with [skip ci].681 tests/native guards pass, prior data/APKs/network settings preserved. iOS remains pending; billing excluded.
+- [Centered child-screen header](tasks/child-app-header.md): measured balanced action space keeps child titles centered; same header reused in Lineman. Reviewed source/browser checks pass; native acceptance remains separate.
+
+- [Mobile legal documents](tasks/mobile-legal-documents.md): sourceb879ae0 pushed to public master with `[skip ci]`; local1.8.0-alpha.2/code81 includes legal and outage reporting, verified and saved to Desktop/AleconnectApps.636 tests, types/lint/harness, original signer, all229 legal blocks, three outage markers and54-library16KB checks pass.215 primary files, six generated files and sixteen prior APKs are preserved. Billing excluded; installation/native acceptance remain separate.
+
+- [Simpler outage reporting](tasks/outage-reporting.md): Staff1.7.0-alpha.1/source3910d4af deployed APIbe2bf212/Pages6db62da2; public Mobile master58069cb pushed with [skip ci]. Local release APK1.8.0-alpha.1/code80 from74a1a3a is verified and saved to Desktop/AleconnectApps.634 Mobile/36 focused Staff checks and production verification pass; all31 bindings/runtime settings retained. Preserve primary/generated/device work. Billing excluded; installation, native acceptance and provider recovery remain separate.
+
+- [Consumer service improvements](tasks/consumer-service-improvements.md): Saved report validation/receipt repair is live; the original Xiaomi report is received once. Mobile1.7.0-alpha.2/code79 is installed/hash-verified with the retained session, details and photo.626 tests/four browser checks pass; source pushes use [skip ci] with zero Actions. Billing excluded; provider/iOS/elapsed-timer acceptance remains separate.
+
+- [New report limits and map pin](tasks/new-report-pin-limits.md): source4d6907d merged/pushed with `[skip ci]`; zero Actions, combined573 tests/types/scoped lint/harness and browser limits/geometry verify. Task worktree/local branch removed; hash-verified evidence retained in `.cache/recovery/new-report-pin-limits-20261023`. Unrelated edits/stashes/worktrees preserved; native acceptance/release remain separate.
+
+- [Mobile service UX](tasks/mobile-service-ux.md): PR #27 shares Report, Advisory and Facebook cards, restores locations/feeders and improves larger text and accessible labels. Review against current master; native acceptance and release remain separate gates.
 
 - [Account-location advisory alerts](tasks/account-advisory-alerts.md): Staffb3c6a9ac/Mobile56deee3 merged into main/master with `[skip ci]`; zero Actions runs and Cloudflare build skipped. Staff27/Mobile569 tests, build/types/lint, browser and connected-tablet fixture acceptance pass. Both APKs and all unrelated work are preserved. Deployment, old queued audiences and real mapping/provider delivery remain separate gates.
 

@@ -15,7 +15,8 @@ export function getHomeLayout({
   const compact = height < 960 || scale > 1.15 || preview;
   const preferredGap = compact ? 14 : 16;
   const rowGap = compact ? 6 : 8;
-  const cardHeight = 112;
+  // Fit the same card rows as text grows without reducing the default layout.
+  const cardHeight = 24 + Math.ceil(88 * scale);
   const headingHeight = Math.ceil(28 * scale);
   const gridLabelHeight = Math.ceil(22 * scale);
   const gridPadding = compact ? 8 : 14;

@@ -20,8 +20,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Platform, View } from "react-native";
 import {
   loadMapLibreModule,
+  loadNativeMapStyle,
   MAP_LOAD_TIMEOUT_MS,
-  MAP_STYLE_URL,
   type MapLibreModule,
 } from "./map-runtime";
 import {
@@ -32,6 +32,7 @@ import {
   resolveReportPin,
 } from "./report-location-state";
 import { WebLocationMap, type WebMapHandle } from "./web-location-map";
+import { LocationPin } from "./location-pin";
 type Coordinates = { latitude: number; longitude: number };
 async function withTimeout<T>(promise: Promise<T>, milliseconds: number) {
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -70,6 +71,7 @@ function ActiveReportLocationPicker({
   fixture = false,
 }: ReportLocationPickerProps) {
   const focused = useIsFocused();
+  const [mapStyle, setMapStyle] = useState("");
   const [module, setModule] = useState<MapLibreModule | null>(null),
     [coordinates, setCoordinates] = useState(
       initialReportCoordinates(
@@ -172,9 +174,9 @@ function ActiveReportLocationPicker({
   useEffect(() => {
     if (!open || Platform.OS === "web") return;
     let active = true;
-    loadMapLibreModule()
-      .then((next) => {
-        if (active) setModule(next);
+    Promise.all([loadNativeMapStyle(), loadMapLibreModule()])
+      .then(([style, next]) => {
+        if (active) { setMapStyle(style); setModule(next); }
       })
       .catch(() => {
         if (active)
@@ -566,7 +568,7 @@ function ActiveReportLocationPicker({
                 key={retry}
                 style={{ flex: 1 }}
                 androidView="texture"
-                mapStyle={MAP_STYLE_URL}
+                mapStyle={mapStyle}
                 dragPan={!locating}
                 touchZoom={!locating}
                 touchRotate={false}
@@ -636,17 +638,7 @@ function ActiveReportLocationPicker({
                 />
               </View>
             ) : null}
-            <View
-              pointerEvents="none"
-              className="absolute inset-0 items-center justify-center"
-            >
-              <MapPin
-                size={46}
-                color={primary}
-                fill={primary}
-                strokeWidth={1}
-              />
-            </View>
+            <LocationPin />
             <View className="absolute inset-x-4 top-3 gap-2">
               <Button
                 variant="outline"

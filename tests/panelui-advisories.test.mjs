@@ -9,13 +9,14 @@ const source = await readFile(
   new URL("../src/features/advisories/publisher-card.tsx", import.meta.url),
   "utf8",
 );
+let fontScale = 1;
 const rangeCalls = [],
   jsx = (type, props) => ({ type, props });
 const mocks = {
     "./presentation": { advisorySchedule, advisoryCardTitle, updateTopicLabel },
     "@/components/activity-card": { ActivityCard: "ActivityCard" },
     "react/jsx-runtime": { jsx, jsxs: jsx },
-    "react-native": { Pressable: "Pressable", View: "View" },
+    "react-native": { Pressable: "Pressable", View: "View", useWindowDimensions: () => ({ fontScale }) },
     "lucide-react-native": {
       ChevronRight: "Chevron",
       Zap: "Zap",
@@ -73,6 +74,7 @@ test("scheduled publisher cards use source range, including unknown restoration 
     assert.equal(tree.type, "ActivityCard");
     assert.equal(tree.props.title, "Scheduled interruption");
     assert.equal(tree.props.footer, "Rawis");
+    assert.equal(tree.props.badgeLabel, "Important");
   }
 });
 test("image-free public posts have readable publisher and summary fallbacks", () => {
@@ -104,6 +106,7 @@ test("Facebook list and Home cards share layout, publisher, date and navigation"
     assert.equal(card.props.title, "Service reminder");
     assert.equal(card.props.metadata, "Published: Published date");
     assert.equal(text(card.props.badge), "General");
+    assert.equal(card.props.badgeLabel, "General");
     card.props.onPress();
   }
   assert.equal(opened, 2);
@@ -138,14 +141,14 @@ test("shared cards put optional location or feeders after the update date", asyn
   const badge = { type: "Badge", props: { children: "Verified" } };
   for (const footer of [undefined, "Rawis, Legazpi City", "F1, F2, F3"]) {
     let opened = 0;
-    const card = ActivityCard({ reference: "TK-001", title: "Primary Line", metadata: "Latest update: Today", footer, badge, onPress() { opened++; } });
+    const card = ActivityCard({ reference: "TK-001", title: "Primary Line", metadata: "Latest update: Today", footer, badge, badgeLabel: "Verified", onPress() { opened++; } });
     const [header, title, date, lastRow] = card.props.children;
     assert.equal(text(header), "TK-001 Verified ");
     assert.equal(text(title), "Primary Line");
     assert.equal(title.props.numberOfLines, 2);
     assert.equal(text(date), footer ? "Latest update: Today" : "");
     assert.equal(text(lastRow).trim(), footer || "Latest update: Today");
-    if (footer) assert.ok(card.props.accessibilityLabel.includes(footer));
+    assert.equal(card.props.accessibilityLabel, ["TK-001", "Verified", "Primary Line", "Latest update: Today", footer].filter(Boolean).join(", "));
     card.props.onPress();
     assert.equal(opened, 1);
   }
@@ -156,9 +159,46 @@ test("shared cards put optional location or feeders after the update date", asyn
 test("report cards restore the location and retain the legacy category fallback", async () => {
   const code = await readFile(new URL("../src/features/reports/report-card.tsx", import.meta.url), "utf8");
   const { ReportCard } = evaluateComponent(code, { ...mocks, "./data": { consumerTicketStatusLabel, reportCardDate }, "./report-status-badge": { ReportStatusBadge: "ReportStatusBadge" } });
-  for (const displayAddress of ["Rawis, Legazpi City", null]) {
+  for (const displayAddress of ["Rawis, Legazpi City", null, "  "]) {
     const card = ReportCard({ report: { ticketNumber: "TK-001", typeTitle: "Primary Line", status: "verified", createdAt: "2026-10-22T01:00:00Z", categoryTitle: "Service concerns", displayAddress }, onPress() {} });
-    assert.equal(card.props.footer, displayAddress ?? "Service concerns");
-    assert.ok(card.props.accessibilityLabel.includes(card.props.footer));
+    assert.equal(card.props.footer, displayAddress?.trim() || "Service concerns");
+    assert.equal(card.props.badgeLabel, consumerTicketStatusLabel("verified"));
   }
+});
+
+
+test("large-text list cards wrap primary details; Home retains a compact card and full label", async () => {
+  const code = await readFile(new URL("../src/components/activity-card.tsx", import.meta.url), "utf8");
+  const { ActivityCard } = evaluateComponent(code);
+  fontScale = 2;
+  try {
+    const props = { reference: "SO-001", title: "Scheduled interruption", metadata: "Tomorrow", footer: "First, second and third feeder", badgeLabel: "Important", onPress() {} };
+    const list = ActivityCard(props);
+    assert.equal(list.props.children[1].props.numberOfLines, undefined);
+    assert.equal(list.props.children[2].props.numberOfLines, undefined);
+    assert.equal(list.props.children[3].props.children[0].props.numberOfLines, undefined);
+    const home = ActivityCard({ ...props, height: 200 });
+    assert.equal(home.props.children[1].props.numberOfLines, 1);
+    assert.equal(home.props.accessibilityLabel, list.props.accessibilityLabel);
+  } finally {
+    fontScale = 1;
+  }
+});
+
+test("blank audience and legacy Facebook formatting do not create misleading rows", () => {
+  const advisory = exports.PublisherCard({ item: { kind: "advisory", title: "General", audience: "  " }, onPress() {} });
+  assert.equal(advisory.props.footer, "");
+  const post = exports.PublisherCard({ item: { kind: "facebook_post", pageName: "  ", message: "\n Version 1.5 is available. Read more." }, onPress() {} });
+  assert.equal(post.props.reference, "ALECO");
+  assert.equal(post.props.title, "Version 1.5 is available");
+});
+
+test("a legacy report announces the same fallback title and reference it shows", async () => {
+  const code = await readFile(new URL("../src/features/reports/report-card.tsx", import.meta.url), "utf8");
+  const { ReportCard } = evaluateComponent(code, { ...mocks, "./data": { consumerTicketStatusLabel, reportCardDate }, "./report-status-badge": { ReportStatusBadge: "ReportStatusBadge" } });
+  const shared = await readFile(new URL("../src/components/activity-card.tsx", import.meta.url), "utf8");
+  const { ActivityCard } = evaluateComponent(shared);
+  const report = { ticketNumber: " ", title: "Legacy report", typeTitle: null, status: "verified", createdAt: "2026-10-22T01:00:00Z", unreadNotificationIds: ["1"] };
+  const card = ActivityCard(ReportCard({ report, onPress() {} }).props);
+  assert.match(card.props.accessibilityLabel, /^Reference pending, .*Legacy report.*Unread report update$/);
 });

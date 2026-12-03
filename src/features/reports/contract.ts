@@ -5,9 +5,12 @@ import type {
   ComplaintType,
 } from "./data.ts";
 
+import { serviceRequestDateError } from "../services/service-request-contract.ts";
 export const reportLimits = {
-  description: 2_000,
-  actionDesired: 2_000,
+  purok: 20,
+  landmark: 20,
+  description: 100,
+  actionDesired: 100,
   registeredName: 160,
   evidenceMin: 1,
   evidenceMax: 3,
@@ -45,10 +48,10 @@ export function shouldReloadReportsForAccountChange(
 }
 
 export const albayBounds = {
-  minLatitude: 12.9,
-  maxLatitude: 13.55,
-  minLongitude: 123.25,
-  maxLongitude: 124,
+  minLatitude: 12.986185,
+  maxLatitude: 13.523255,
+  minLongitude: 123.280548,
+  maxLongitude: 124.220096,
 };
 
 export type ReportFormErrors = Partial<
@@ -60,11 +63,13 @@ export type ReportFormErrors = Partial<
     | "barangayPsgc"
     | "location"
     | "purok"
+    | "landmark"
     | "categoryDescription"
     | "typeDescription"
     | "currentRegisteredName"
     | "requestedRegisteredName"
     | "desiredAction"
+    | "requestedServiceDate"
     | "evidence",
     string
   >
@@ -123,6 +128,12 @@ export function validateReportForm(
   );
 
   if (!form.purok.trim()) errors.purok = "Enter the purok or street of the issue.";
+  else if (form.purok.length > reportLimits.purok) {
+    errors.purok = `Keep this under ${reportLimits.purok} characters.`;
+  }
+  if (form.landmark.length > reportLimits.landmark) {
+    errors.landmark = `Keep this under ${reportLimits.landmark} characters.`;
+  }
 
   if (!form.municipalityCode) {
     errors.municipalityCode = "Report location has no matched municipality.";
@@ -146,13 +157,13 @@ export function validateReportForm(
 
   if (category?.requiresDescription && !categoryDescription) {
     errors.categoryDescription = "Describe the category-specific concern.";
-  } else if (categoryDescription.length > reportLimits.description) {
+  } else if (form.categoryDescription.length > reportLimits.description) {
     errors.categoryDescription = `Keep this under ${reportLimits.description.toLocaleString()} characters.`;
   }
 
   if (type?.requiresDescription && !typeDescription) {
     errors.typeDescription = "Describe the report type-specific concern.";
-  } else if (typeDescription.length > reportLimits.description) {
+  } else if (form.typeDescription.length > reportLimits.description) {
     errors.typeDescription = `Keep this under ${reportLimits.description.toLocaleString()} characters.`;
   }
 
@@ -200,12 +211,17 @@ export function validateReportForm(
     errors.evidence = "Each prepared photo must be 5 MB or smaller.";
   }
 
+  if (form.serviceRequestKind) {
+    const dateError = serviceRequestDateError(form.requestedServiceDate ?? "");
+    if (dateError) errors.requestedServiceDate = dateError;
+  }
   return errors;
 }
 
 export function reportDetails(form: ComplaintFormState) {
   return {
     version: 1 as const,
+    ...(form.serviceRequestKind ? { serviceRequest: { kind: form.serviceRequestKind, requestedDate: form.requestedServiceDate || null } } : {}),
     categoryDescription: form.categoryDescription.trim() || null,
     typeDescription: form.typeDescription.trim() || null,
     kwhmTransfer:
