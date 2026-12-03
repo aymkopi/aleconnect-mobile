@@ -1185,7 +1185,7 @@ Final gates: Staff85 focused tests, production TypeScript/Vite build and scoped 
 ## 2026-12-03 — Reconcile shared consumer cards with current Mobile
 
 - Scope: Carry PR #27 forward without removing current-master changes. Restore report locations and separate advisory feeder details; give Facebook, advisory and report cards a shared layout.
-- Refinements: Keep the standard Home card height, make room for system text scaling, let list details wrap at larger sizes and include the shown status, topic or importance in accessible names. Keep the existing known-outage route and avoid false detail rows.
-- Verification: Focused card and Home layout regressions cover larger text, missing fields and accessible fallbacks. Native acceptance must be repeated on the integrated revision before release.
+- Refinements: Keep the standard Home card height, make room for system text scaling, let list details wrap at larger sizes and include the shown status, topic or importance in accessible names. Keep the existing known-outage route, avoid false detail rows, and fit feed and search tab labels on narrow screens.
+- Verification: The app suite passed 687 tests, with one skip. Types, scoped lint, harness and whitespace passed. Chromium fixtures at 320/393/834 px covered Home, advisory and Facebook routing, search tabs and report card labels in light/dark previews.
 - Remaining risks: No installed-device evidence for the integrated revision, including TalkBack and VoiceOver.
 - Next: Verify the exact Android and iOS candidate on devices before release.

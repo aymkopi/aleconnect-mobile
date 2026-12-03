@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useWindowDimensions } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ReportPage } from "@/features/reports/components/report-page";
 import { Field } from "@/components/panelui/field";
@@ -16,6 +17,9 @@ export default function SearchUpdatesScreen() {
   const params = useLocalSearchParams<{ q?: string }>(),
     router = useRouter(),
     feed = useUpdateFeed();
+  const { width, fontScale } = useWindowDimensions();
+  const scrollTabs = fontScale > 1.15;
+  const compactTabs = width < 360 && !scrollTabs;
   const [query, setQuery] = useState(
       typeof params.q === "string" ? params.q : "",
     ),
@@ -59,8 +63,9 @@ export default function SearchUpdatesScreen() {
         value={tab}
         onValueChange={setTab}
         variant="pill"
+        size="sm"
       >
-        <Tabs.List className="min-h-12 gap-1 items-center">
+        <Tabs.List scrollable={scrollTabs} className="min-h-12 gap-1 items-center">
           {[
             ["all", "All"],
             ["advisories", "Advisories"],
@@ -69,7 +74,7 @@ export default function SearchUpdatesScreen() {
             <Tabs.Trigger
               key={value}
               value={value}
-              className="min-h-8 py-1 px-3"
+              className={compactTabs ? "min-h-8 py-1 px-1" : "min-h-8 py-1 px-3"}
             >
               {label}
             </Tabs.Trigger>

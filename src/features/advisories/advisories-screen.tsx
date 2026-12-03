@@ -14,7 +14,7 @@ import { useRouter } from "expo-router";
 import { Megaphone, Search } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { GuideStep } from "@/context/app-guide-context";
-import { FlatList, View } from "react-native";
+import { FlatList, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { matchesUpdate, updateRoute } from "./presentation";
 import { PublisherCard } from "./publisher-card";
@@ -33,6 +33,9 @@ export default function AdvisoriesScreen() {
     () => feed.fixtures ? undefined : feed.reload(true),
     !feed.fixtures && feed.busy,
   );
+  const { width, fontScale } = useWindowDimensions();
+  const scrollTabs = fontScale > 1.15;
+  const compactTabs = width < 360 && !scrollTabs;
   const [query, setQuery] = useState(""),
     [tab, setTab] = useState("all");
   const items = feed.items.filter((item) => matchesUpdate(item, query, tab));
@@ -83,7 +86,7 @@ export default function AdvisoriesScreen() {
               variant="pill"
               size="sm"
             >
-              <Tabs.List className="gap-1 min-h-12 items-center">
+              <Tabs.List scrollable={scrollTabs} className="gap-1 min-h-12 items-center">
                 {[
                   ["all", "All"],
                   ["advisories", "Advisories"],
@@ -92,7 +95,7 @@ export default function AdvisoriesScreen() {
                   <Tabs.Trigger
                     key={value}
                     value={value}
-                    className="min-h-8 py-1 px-3"
+                    className={compactTabs ? "min-h-8 py-1 px-1" : "min-h-8 py-1 px-3"}
                   >
                     {label}
                   </Tabs.Trigger>
