@@ -1,5 +1,12 @@
 # Implementation history
 
+## 2026-12-03 — OCI provider disclosure and production verification
+
+- Scope: the user requested that Mobile identify the OCI database and acknowledge retained Aiven-hosted recovery copies. The bundled privacy document and its integrity test are updated in the isolated `oci-provider-disclosure` worktree; terms and the rest of the document are preserved. No production data or backups were changed.
+- Verification: 23 focused Mobile legal/API/authentication/queue tests and 86 Lineman API/authentication/queue tests pass. Read-only Cloudflare inspection found the active production database Worker bindings using OCI; anonymous production API smoke checks pass. The Mobile GitHub release workflows set the HTTPS API origin; the EAS production project and account environment lists are empty. [Task handoff](tasks/mobile-legal-documents.md#oci-provider-disclosure-update-december-3).
+- Remaining risks: this source change has not been released or installed, formal legal approval is unverified, and installed-device acceptance requires connected devices. Direct EAS builds require an independently supplied API origin and the actual installed Mobile build configuration remains unverified. Keep all backups and avoid paid resources.
+- Next: integrate and release the disclosure when authorized, verify the actual build configuration, and perform installed-device acceptance.
+
 ## 2026-10-30 - Native map repair verified on Xiaomi
 
 - Scope: Mobile8477e1e fixes0% offline-map startup by preloading its pinned file style into the SDK resource cache; transient native capability failure can retry. Public master receives [skip ci], with zero Actions runs. No Staff/schema/deployment or billing change.
