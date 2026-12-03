@@ -89,6 +89,7 @@ async function load(file, mocks) {
     if (id === "@/lib/cn") return { cn: (...classes) => classes.filter(Boolean).join(" ") };
     if (id === "@/lib/date") return dateHelpers;
     if (id === "@/components/panelui/kpi") return { Kpi: Object.assign(() => null, { Group: "KpiGroup", Stat: "KpiStat", Value: "Text", Title: "Text" }) };
+    if (id === "react-native") return { useWindowDimensions: () => ({ width: 393, height: 852, fontScale: 1 }), ...mocks[id] };
     if (id === "expo-router/react-navigation") return { useIsFocused: () => true, ...mocks[id] };
     if (id === "expo-router")
       return { useLocalSearchParams: () => ({}), useFocusEffect: () => {}, ...mocks[id] };
