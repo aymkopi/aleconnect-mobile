@@ -2,7 +2,7 @@
   "expo": {
     "name": "Aleconnect",
     "slug": "aleconnect-mobile",
-    "version": "1.0.0-alpha.10",
+    "version": "1.9.3-alpha.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "aleconnectmobile",
@@ -30,7 +30,7 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
       ],
-      "versionCode": 64
+      "versionCode": 85
     },
     "web": {
       "output": "single",
