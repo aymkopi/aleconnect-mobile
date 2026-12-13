@@ -322,20 +322,31 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
   ];
   const content = () =>
     nodes(scroll()).find(n => n.type === "CarouselContent");
-  assert.equal(content().props.style.height, 112, "every slide follows the compact advisory reference height");
+  const measure = (index, height) => nodes(content()).filter(n => n.type === "PublisherCard")[index]
+    .props.onContentHeight(Math.ceil(height));
+  assert.equal(content().props.style.height, 112, "use the placeholder before measurement");
+  measure(0, 104);
+  assert.equal(content().props.style.height, 112, "wait for the remaining slide");
+  measure(1, 84);
+  assert.equal(content().props.style.height, 104, "short cards do not extend the tallest card's track");
+  assert.ok(nodes(content()).filter(n => n.type === "PublisherCard").every(n => n.props.height === 104));
   fontScale = 1.5;
+  measure(0, 151.25);
+  measure(1, 128);
   const largeCardHeight = content().props.style.height;
-  assert.ok(largeCardHeight > 112, "carousel reserves extra room for larger text");
-  assert.equal(nodes(content()).filter(n => n.type === "PublisherCard").length, 2);
-  assert.ok(nodes(content()).filter(n => n.type === "PublisherCard").every(n => n.props.height === largeCardHeight));
+  assert.equal(largeCardHeight, 152, "remeasure and make room for larger text");
   isStale = true;
   assert.ok(nodes(scroll()).some(n => n.props?.children === "Saved"));
   readError = new Error("Offline");
   assert.ok(nodes(scroll()).some(n => n.props?.children === "Refresh failed"));
   assert.ok(nodes(scroll()).some(n => n.props?.accessibilityLabel === "Retry loading ALECO updates"));
   assert.equal(content().props.style.height, largeCardHeight, "offline notices use the heading rather than consuming card space");
+  items = [items[1]];
+  assert.equal(content().props.style.height, 128, "removing the tallest card shrinks the shared track");
   items = [{ kind: "advisory", id: "c" }];
-  assert.equal(content().props.style.height, largeCardHeight, "removing cards preserves the shared height");
+  assert.equal(content().props.style.height, 156, "new content uses the scaled placeholder until measured");
+  measure(0, 144);
+  assert.equal(content().props.style.height, 144);
 });
 
 test("Reports fixtures render without unsupported Hermes Array.toSorted", async () => {

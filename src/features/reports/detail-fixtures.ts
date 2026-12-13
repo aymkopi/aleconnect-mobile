@@ -43,6 +43,7 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
             ).uri,
           ],
     imageUrlsExpiresAt: null,
+    linkedToActiveIncident: status === "verified",
     consumerMessage:
       status === "verified"
         ? "Similar reports in your area are linked to one active incident. ALECO will post updates as work progresses."
@@ -71,6 +72,7 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
         ? [
             {
               id: "fixture-service-update",
+              appliesToReportAtPublication: true,
               type: "operational_note",
               body: "ALECO is assessing the affected line. Updates will appear here as field work progresses.",
               publishedAt: "2026-10-07T02:20:00Z",

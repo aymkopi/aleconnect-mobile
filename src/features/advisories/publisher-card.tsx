@@ -3,8 +3,8 @@ import { Badge } from "@/components/panelui/badge";
 import type { MobilePublicUpdate } from "@/services/public-updates";
 import { formatManilaAdvisoryInterruptionRange, formatManilaDateTime, parseApiInstant } from "@/utils/manila-time";
 import { advisoryCardTitle, advisorySchedule, updateTopicLabel } from "./presentation";
-export function PublisherCard({ item, onPress, height }: {
-  item: MobilePublicUpdate; onPress: () => void; height?: number;
+export function PublisherCard({ item, onPress, height, onContentHeight }: {
+  item: MobilePublicUpdate; onPress: () => void; height?: number; onContentHeight?: (height: number) => void;
 }) {
   if (item.kind === "advisory") {
     const schedule = advisorySchedule(item);
@@ -15,7 +15,7 @@ export function PublisherCard({ item, onPress, height }: {
         : "Published: " + formatManilaDateTime(item.publishedAt);
     const important = ["high", "critical"].includes(item.severity);
     return <ActivityCard reference={item.controlNumber?.trim() || "ALECO advisory"}
-      title={advisoryCardTitle(item)} metadata={metadata} height={height} onPress={onPress}
+      title={advisoryCardTitle(item)} metadata={metadata} height={height} onContentHeight={onContentHeight} onPress={onPress}
       footer={item.audience?.trim()} badgeLabel={important ? "Important" : undefined}
       badge={important ? <Badge size="xs" variant="destructive">Important</Badge> : undefined} />;
   }
@@ -23,6 +23,6 @@ export function PublisherCard({ item, onPress, height }: {
   const title = firstLine.split(/[.!?](?=\s)/, 1)[0].trim() || "ALECO update";
   const topic = item.topic?.trim() ? updateTopicLabel(item.topic.trim()) : undefined;
   return <ActivityCard reference={item.pageName?.trim() || "ALECO"} title={title}
-    metadata={parseApiInstant(item.publishedAt) ? "Published: " + formatManilaDateTime(item.publishedAt) : "Facebook post"} height={height} onPress={onPress}
+    metadata={parseApiInstant(item.publishedAt) ? "Published: " + formatManilaDateTime(item.publishedAt) : "Facebook post"} height={height} onContentHeight={onContentHeight} onPress={onPress}
     badgeLabel={topic} badge={topic ? <Badge size="xs" variant="info">{topic}</Badge> : undefined} />;
 }

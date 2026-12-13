@@ -223,3 +223,43 @@ test("report detail uses later history order when all verified timestamps are in
     1,
   );
 });
+
+
+test("incident linkage requires an explicit boolean and never follows the message", async () => {
+  const { parseReportDetailResponse } = await import(new URL("../src/features/reports/data.ts", import.meta.url));
+  const base = { id: "t", ticketNumber: "T-1", title: "Issue", status: "verified", createdAt: "2026-01-01T00:00:00Z", typeId: "type", typeTitle: "Issue", categoryId: "c", categoryTitle: "Category", history: [], publicUpdates: [], consumerMessage: "Linked to an active incident" };
+  for (const [value, expected] of [[true,true], [false,false], [null,null], [undefined,null], ["true",null], [1,null]]) {
+    assert.equal(parseReportDetailResponse({ report: { ...base, linkedToActiveIncident: value } }).linkedToActiveIncident, expected);
+  }
+});
+
+
+test("memo placement metadata is optional and requires an explicit boolean", async () => {
+  const { parseReportDetailResponse } = await import(new URL("../src/features/reports/data.ts", import.meta.url));
+  const base = { id:"t", ticketNumber:"T-1", title:"Issue", status:"verified", createdAt:"2026-01-01T00:00:00Z", typeId:"type", typeTitle:"Issue", categoryId:"c", categoryTitle:"Category", history:[], publicUpdates:[] };
+  for (const [value, expected] of [[true,true], [false,false], [null,null], [undefined,null], ["true",null]]) {
+    const item = {id:"update-1", type:"additional_detail", body:"Published detail", publishedAt:"2026-01-01T01:00:00Z", appliesToReportAtPublication:value};
+    assert.equal(parseReportDetailResponse({report:{...base,consumerUpdates:[item,item]}}).consumerUpdates.length, 1);
+    assert.equal(parseReportDetailResponse({report:{...base,consumerUpdates:[item]}}).consumerUpdates[0].appliesToReportAtPublication, expected);
+  }
+});
+
+
+test("consumer DTO places only owner-linked published updates in their actual status interval", async () => {
+  const { parseReportDetailResponse } = await import(new URL("../src/features/reports/data.ts", import.meta.url));
+  const { memoUpdatesByHistoryId } = await import(new URL("../src/features/reports/detail-presentation.ts", import.meta.url));
+  const update = (id, publishedAt, appliesToReportAtPublication) => ({ id, type:"additional_detail", body:"Consumer-visible detail", publishedAt, appliesToReportAtPublication });
+  const report = { id:"t", ticketNumber:"T-1", title:"Issue", status:"verified", createdAt:"2026-01-01T00:00:00Z", typeId:"type", typeTitle:"Issue", categoryId:"c", categoryTitle:"Category", publicUpdates:[], linkedToActiveIncident:true,
+    history:[
+      {id:"v1",fromStatus:"under_review",toStatus:"verified",changedAt:"2026-01-01T01:00:00Z",note:null},
+      {id:"d1",fromStatus:"verified",toStatus:"dispatched",changedAt:"2026-01-01T02:00:00Z",note:null},
+      {id:"v2",fromStatus:"dispatched",toStatus:"verified",changedAt:"2026-01-01T03:00:00Z",note:null}],
+    consumerUpdates:[update("first","2026-01-01T01:30:00Z",true),update("later","2026-01-01T03:30:00Z",true),update("later","2026-01-01T03:30:00Z",true),update("before-link","2026-01-01T01:40:00Z",false),update("legacy","2026-01-01T01:45:00Z",undefined),update("tie","2026-01-01T02:00:00Z",true)] };
+  const parsed = parseReportDetailResponse({report});
+  const placed = memoUpdatesByHistoryId(parsed);
+  assert.equal(parsed.linkedToActiveIncident,true);
+  assert.deepEqual(placed.v1.map(item=>item.id),["first"]);
+  assert.deepEqual(placed.v2.map(item=>item.id),["later"]);
+  assert.equal(parsed.consumerUpdates.length,5);
+  assert.equal(Object.values(placed).flat().some(item=>["before-link","legacy","tie"].includes(item.id)),false);
+});

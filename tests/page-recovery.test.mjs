@@ -104,6 +104,20 @@ test("refresh failure keeps loaded publisher cards and offers a refresh action",
   assert.equal(refreshes, 1);
 });
 
+test("the story heading matches the card gap on both sides and only appears with stories", async () => {
+  const items = [{ id: "one", title: "Notice" }, { id: "two", title: "Story" }];
+  const view = await renderAdvisories({ ...base, items });
+  const header = view.list.props.ListHeaderComponent;
+  const feed = view.find(header, "View").find(node => node.props.target === "feed");
+  const cardGap = view.list.props.ItemSeparatorComponent().props.style.height;
+  assert.equal(cardGap, 12);
+  assert.equal(feed.props.style.gap, cardGap);
+  assert.equal(header.props.style.paddingBottom, cardGap);
+  assert.equal(view.find(feed, "Text")[0].props.children, "Community & stories");
+  const single = await renderAdvisories({ ...base, items: items.slice(0, 1) });
+  assert.equal(single.find(single.list.props.ListHeaderComponent, "Text").length, 0);
+});
+
 test("pagination failure stays at the footer and retries pagination without a pull-to-refresh spinner", async () => {
   let pages = 0;
   const items = [{ id: "one", title: "Notice" }];
@@ -136,6 +150,7 @@ async function reportRecovery({ session = { user: { id: "user" }, session: { id:
     "@/components/panelui/badge": { Badge: "Badge" },
     "@/components/panelui/radio-group": { RadioGroup: Object.assign("RadioGroup", { Item: "RadioItem" }) },
     "@/components/panelui/button": { Button: "Button" },
+    "@/components/panelui/image-viewer": { ImageViewer: Object.assign("ImageViewer", { Trigger: "ImageViewerTrigger" }) },
     "@/components/panelui/spinner": { Spinner: "Spinner" },
     "@/components/panelui/skeleton": { Skeleton: "Skeleton" },
     "@/components/panelui/toast": { toast: { show() {} } },

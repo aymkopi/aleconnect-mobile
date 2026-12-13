@@ -98,33 +98,28 @@ test("image-free public posts have readable publisher and summary fallbacks", ()
 test("Facebook list and Home cards share layout, publisher, date and navigation", () => {
   let opened = 0;
   const item = { kind: "facebook_post", message: "Service reminder. Full post stays available in the detail.", pageName: "ALECO", topic: "general", publishedAt: "2026-10-22T01:00:00Z" };
-  for (const height of [undefined, 112]) {
-    const card = exports.PublisherCard({ item, height, onPress() { opened++; } });
-    assert.equal(card.type, "ActivityCard");
-    assert.equal(card.props.height, height);
-    assert.equal(card.props.reference, "ALECO");
-    assert.equal(card.props.title, "Service reminder");
-    assert.equal(card.props.metadata, "Published: Published date");
-    assert.equal(text(card.props.badge), "General");
-    assert.equal(card.props.badgeLabel, "General");
-    card.props.onPress();
-  }
-  assert.equal(opened, 2);
+  const card = exports.PublisherCard({ item, onPress() { opened++; } });
+  assert.equal(card.type, "ActivityCard");
+  assert.equal(card.props.height, undefined);
+  assert.equal(card.props.reference, "ALECO");
+  assert.equal(card.props.title, "Service reminder");
+  assert.equal(card.props.metadata, "Published: Published date");
+  assert.equal(text(card.props.badge), "General");
+  assert.equal(card.props.badgeLabel, "General");
+  card.props.onPress();
+  assert.equal(opened, 1);
 });
 
-test("fixed-height carousel cards truncate the title while retaining full accessible navigation", () => {
+test("advisory cards keep their full title, footer and navigation", () => {
   const title = "Scheduled power outage affecting several barangays in Legazpi City";
   let opened = 0;
   const props = { item: { kind: "advisory", title, severity: "high", audience: "Rawis" }, onPress() { opened++; } };
-  const card = exports.PublisherCard({ ...props, height: 112 });
-  assert.equal(card.props.height, 112);
+  const card = exports.PublisherCard(props);
+  assert.equal(card.props.height, undefined);
   assert.equal(card.props.title, title);
   assert.equal(card.props.footer, "Rawis");
   card.props.onPress();
   assert.equal(opened, 1);
-  const listCard = exports.PublisherCard(props);
-  assert.equal(listCard.type, card.type);
-  assert.equal(listCard.props.title, card.props.title);
 });
 
 test("advisory titles keep the type or custom title while feeders stay in the footer", () => {
@@ -142,7 +137,7 @@ test("shared cards put optional location or feeders after the update date", asyn
   for (const footer of [undefined, "Rawis, Legazpi City", "F1, F2, F3"]) {
     let opened = 0;
     const card = ActivityCard({ reference: "TK-001", title: "Primary Line", metadata: "Latest update: Today", footer, badge, badgeLabel: "Verified", onPress() { opened++; } });
-    const [header, title, date, lastRow] = card.props.children;
+    const [header, title, date, lastRow] = card.props.children.props.children;
     assert.equal(text(header), "TK-001 Verified ");
     assert.equal(text(title), "Primary Line");
     assert.equal(title.props.numberOfLines, 2);
@@ -152,8 +147,6 @@ test("shared cards put optional location or feeders after the update date", asyn
     card.props.onPress();
     assert.equal(opened, 1);
   }
-  const homeCard = ActivityCard({ reference: "SO-001", title: "Scheduled interruption", metadata: "Tomorrow", footer: "F1, F2, F3", height: 112, onPress() {} });
-  assert.equal(homeCard.props.children[1].props.numberOfLines, 1);
 });
 
 test("report cards restore the location and retain the legacy category fallback", async () => {
@@ -167,19 +160,17 @@ test("report cards restore the location and retain the legacy category fallback"
 });
 
 
-test("large-text list cards wrap primary details; Home retains a compact card and full label", async () => {
+test("large-text activity cards let the title and details wrap and retain a full label", async () => {
   const code = await readFile(new URL("../src/components/activity-card.tsx", import.meta.url), "utf8");
   const { ActivityCard } = evaluateComponent(code);
   fontScale = 2;
   try {
     const props = { reference: "SO-001", title: "Scheduled interruption", metadata: "Tomorrow", footer: "First, second and third feeder", badgeLabel: "Important", onPress() {} };
     const list = ActivityCard(props);
-    assert.equal(list.props.children[1].props.numberOfLines, undefined);
-    assert.equal(list.props.children[2].props.numberOfLines, undefined);
-    assert.equal(list.props.children[3].props.children[0].props.numberOfLines, undefined);
-    const home = ActivityCard({ ...props, height: 200 });
-    assert.equal(home.props.children[1].props.numberOfLines, 1);
-    assert.equal(home.props.accessibilityLabel, list.props.accessibilityLabel);
+    assert.equal(list.props.children.props.children[1].props.numberOfLines, undefined);
+    assert.equal(list.props.children.props.children[2].props.numberOfLines, undefined);
+    assert.equal(list.props.children.props.children[3].props.children[0].props.numberOfLines, undefined);
+    assert.match(list.props.accessibilityLabel, /Important, Scheduled interruption, Tomorrow, First, second and third feeder/);
   } finally {
     fontScale = 1;
   }
@@ -203,28 +194,39 @@ test("a legacy report announces the same fallback title and reference it shows",
   assert.match(card.props.accessibilityLabel, /^Reference pending, .*Legacy report.*Unread report update$/);
 });
 
-test("short and wrapped list titles reserve the same two-line space", async () => {
+test("list cards use the same row spacing without reserving a blank title line", async () => {
   const code = await readFile(new URL("../src/components/activity-card.tsx", import.meta.url), "utf8");
   const { ActivityCard } = evaluateComponent(code);
-  const props = { reference: "SO-001", metadata: "Tomorrow", onPress() {} };
-  const short = "Power restored";
-  const long = "Scheduled interruption across multiple areas of Legazpi City";
-  const titleNode = (title, height) => ActivityCard({ ...props, title, height }).props.children[1];
-  try {
-    for (const scale of [1, 1.1]) {
-      fontScale = scale;
-      for (const title of [short, long]) {
-        const node = titleNode(title);
-        assert.equal(node.props.numberOfLines, 2);
-        assert.equal(node.props.style.minHeight, 2 * Math.ceil(node.props.style.lineHeight * scale));
+  const props = { reference: "SO-001", metadata: "Tomorrow", footer: "Feeder 1", onPress() {} };
+  for (const unread of [false, true]) {
+    for (const title of ["Power restored", "Scheduled interruption across multiple areas of Legazpi City"]) {
+      const card = ActivityCard({ ...props, title, unread });
+      const [header, heading, date, lastRow] = card.props.children.props.children;
+      assert.match(card.props.className, /\bp-3 gap-1\b/);
+      assert.equal(card.props.style.minHeight, undefined);
+      assert.equal(card.props.children.props.className, "gap-1");
+      assert.equal(heading.props.numberOfLines, 2);
+      assert.equal(heading.props.style.lineHeight, 20);
+      assert.equal(heading.props.style.minHeight, undefined);
+      const reference = header.props.children[0];
+      const [footer, chevron] = lastRow.props.children;
+      for (const label of [reference, date, footer]) {
+        assert.equal(label.props.style.lineHeight, 16);
+        assert.equal(label.props.style.includeFontPadding, false);
       }
-      assert.equal(titleNode(short, 112).props.style.minHeight, undefined);
+      assert.equal(chevron.props.size, footer.props.style.lineHeight);
     }
-    fontScale = 2;
-    const expanded = titleNode(long);
-    assert.equal(expanded.props.numberOfLines, undefined);
-    assert.equal(expanded.props.style.minHeight, undefined);
-  } finally {
-    fontScale = 1;
   }
+});
+
+
+test("Home card measures natural content separately from its equal surface height", async () => {
+  const code = await readFile(new URL("../src/components/activity-card.tsx", import.meta.url), "utf8");
+  const { ActivityCard } = evaluateComponent(code);
+  let measured = 0;
+  const card = ActivityCard({ reference: "ALECO", title: "Update", metadata: "Today", height: 120,
+    onContentHeight(value) { measured = value; }, onPress() {} });
+  assert.equal(card.props.style.minHeight, 120);
+  card.props.children.props.onLayout({ nativeEvent: { layout: { height: 60.2 } } });
+  assert.equal(measured, 85);
 });

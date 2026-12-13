@@ -50,6 +50,7 @@ export default function HomeScreen() {
   const { guest, openFeature } = useGuestAccess();
 
   const [focused, setFocused] = useState(false);
+  const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
@@ -93,6 +94,12 @@ export default function HomeScreen() {
           ? "hapon"
           : "gabi";
 
+  const cardKeys = items.map((item) => item.kind + ":" + item.id);
+  const measuredHeights = cardKeys.map((key) => cardHeights[key]);
+  // Fit the tallest slide without resizing the page as autoplay changes slides.
+  const updateCardHeight = measuredHeights.length && measuredHeights.every(Boolean)
+    ? Math.max(...measuredHeights)
+    : undefined;
   const bottom = appScrollableBottomPadding(insets.bottom);
   const layout = getHomeLayout({
     height,
@@ -100,6 +107,7 @@ export default function HomeScreen() {
     bottom,
     fontScale,
     preview: fixtures,
+    updateCardHeight,
   });
   const carouselCardHeight = layout.cardHeight;
   const refreshFailed = items.length > 0 && Boolean(updates.error);
@@ -332,15 +340,21 @@ export default function HomeScreen() {
                 autoplayInterval={3000}
               >
                 <Carousel.Content style={{ height: carouselCardHeight }}>
-                  {items.map((item) => (
-                    <Carousel.Item key={item.kind + item.id}>
-                      <PublisherCard
-                        item={item}
-                        height={carouselCardHeight}
-                        onPress={() => router.push(updateRoute(item))}
-                      />
-                    </Carousel.Item>
-                  ))}
+                  {items.map((item, index) => {
+                    const key = cardKeys[index];
+                    return (
+                      <Carousel.Item key={key} style={{ height: "auto", top: 0 }}>
+                        <PublisherCard item={item} height={updateCardHeight} onPress={() => router.push(updateRoute(item))}
+                          onContentHeight={(height) => {
+                            if (height <= 0) return;
+                            setCardHeights((current) => current[key] === height ? current : {
+                              ...Object.fromEntries(cardKeys.map((key) => [key, current[key]])),
+                              [key]: height,
+                            });
+                          }} />
+                      </Carousel.Item>
+                    );
+                  })}
                 </Carousel.Content>
               </Carousel>
             </View>

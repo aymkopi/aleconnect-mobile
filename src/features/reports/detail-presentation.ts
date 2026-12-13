@@ -2,6 +2,7 @@ import type {
   ReportDetail,
   ReportHistoryItem,
   ConsumerTicketStatus,
+  ConsumerServiceMemoUpdate,
 } from "./data.ts";
 import { formatReportDate } from "./data.ts";
 import { parseApiInstant } from "../../utils/manila-time.ts";
@@ -79,6 +80,11 @@ export type ReportTimelineRow = {
   current: boolean;
 };
 
+export function reportTimelineDescription(row: Pick<ReportTimelineRow, "note" | "status" | "current">) {
+  if (row.note && !(row.current && row.status === "rejected")) return row.note;
+  return row.status ? reportStatusDescription[row.status] : null;
+}
+
 export function reportTimelineRows(
   report: Pick<ReportDetail, "status" | "history">,
 ): ReportTimelineRow[] {
@@ -116,4 +122,25 @@ export function reportRejectionReason(report: {
       .find((item) => item.toStatus === "rejected" && item.note?.trim())
       ?.note ?? null
   );
+}
+
+// Only place a published update where the complete, ordered history identifies one status interval.
+export function memoUpdatesByHistoryId(report: Pick<ReportDetail, "status" | "history" | "consumerUpdates">) {
+  const result: Record<string, ConsumerServiceMemoUpdate[]> = {};
+  const history = report.history;
+  const times = history.map(item => parseApiInstant(item.changedAt)?.getTime());
+  if (!history.length || times.some(time => time === undefined) || history.some((item, index) =>
+    index > 0 && (times[index]! <= times[index - 1]! || item.fromStatus !== history[index - 1].toStatus))) return result;
+  const seen = new Set<string>();
+  for (const update of report.consumerUpdates) {
+    if (update.appliesToReportAtPublication !== true || seen.has(update.id)) continue;
+    seen.add(update.id);
+    const at = parseApiInstant(update.publishedAt)?.getTime();
+    if (at === undefined || times.includes(at)) continue;
+    const index = times.findIndex((start, i) => at > start! && (i + 1 < times.length ? at < times[i + 1]! : report.status === history[i].toStatus));
+    if (index < 0) continue;
+    (result[history[index].id] ??= []).push(update);
+  }
+  for (const updates of Object.values(result)) updates.sort((a, b) => parseApiInstant(a.publishedAt)!.getTime() - parseApiInstant(b.publishedAt)!.getTime() || a.id.localeCompare(b.id));
+  return result;
 }

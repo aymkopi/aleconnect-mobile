@@ -1196,3 +1196,44 @@ Final gates: Staff85 focused tests, production TypeScript/Vite build and scoped 
 - Verification: 689 tests passed, one skipped; types, scoped lint and harness passed. At 320 px in Chromium, one- and two-line Facebook titles both used 40 px, their cards measured 106 px, and their dates aligned. The Home card stayed 112 px.
 - Remaining risks: Android and iOS installed-device acceptance remains pending.
 - Next: Revalidate the exact PR head before merge or release.
+
+## 2026-12-03 - Activity card spacing after RC review
+
+- Scope: remove the blank title row from report, advisory and Facebook list cards; align label metrics and preserve card navigation, compact Home height and large-text wrapping.
+- Verification: Chrome fixture list at 320 and 393 px shows consistent 4-px row gaps with no forced blank line. The advisory opens its detail view. Focused tests, TypeScript and scoped lint passed. The full suite passed 689 of 690; the unchanged Mobile/Staff shared contract mismatch in the local sibling also blocks the full harness.
+- Remaining risks: installed Android/iOS and spoken accessibility were not rechecked.
+- Next: owner reviews the loopback Expo preview on Advisories before native acceptance and release. No native build, merge, or publishing.
+
+## 2026-12-03 - Home carousel and story heading spacing
+
+- Scope: balance the story heading gaps; size Home cards to content and the shared track to the tallest rendered card. Retain touch/swipe, autoplay, detail links, and accessible names.
+- Verification: Expo fixture preview at 320, 393 and 834 px. Home cards stay top-aligned with 12 px top/bottom padding and the track measures 104 px for these fixtures. At 320 px short and wrapped post cards measure 84 and 104 px. Advisories heading gaps measure 8 px on both sides (previously 0/8), and the advisory detail opens. All 47 focused tests and TypeScript pass; scoped lint has no errors and two pre-existing test warnings.
+- Remaining risks: installed Android/iOS and screen-reader acceptance still pending.
+- Next: leave Expo available for owner review; no merge or publishing.
+
+## 2026-12-03 - Match the Advisories card gap
+
+- Scope: use the same 12-point spacing on both sides of Community & stories and between advisory cards. Leave Home unchanged.
+- Verification: the recovery test compares the heading gaps to the real list separator.
+- Remaining risks: installed-device verification remains separate.
+- Next: provide the updated local preview for review.
+
+
+## Luke review follow-up — partial, 2026-12-03
+
+Home measures each slide's natural content inside its card and applies the tallest measurement as the minimum surface height to all slides. Content stays top-aligned with 12-point insets and 4-point gaps. The existing 12-point Community & stories spacing is retained. Report status help is a labelled 44-point icon button within the stepper; Report another issue is last. Loaded report evidence uses the vendored PanelUI ImageViewer; expired or failed thumbnails retain the existing refresh/retry viewer. The owner-scoped memo message is shown neutrally outside the timeline because its existing contract does not identify an active incident or its historical status.
+
+Verification: focused 54 tests, TypeScript and scoped lint pass after the evidence fallback adjustment; the preceding full suite passed 691 of 692, with the known Staff/Mobile shared-contract mirror mismatch as its only failure; harness validation reports the same baseline mismatch; on a loopback-only labelled Expo fixture at 320px all three Home card surfaces measured 104px, including the feeder advisory and Facebook examples. The second evidence photo opened as 2 of 3 with its caption and closed, and status help navigated to the explanation. This is not native acceptance.
+
+Remaining: Staff's message contract is restricted to qualifying grouped memo notifications and non-cancelled current membership; it does not establish active state or link time. Consumer addenda have publication timestamps and visibility but no authoritative status attribution, and reassignment/crew events need a consumer-safe projection. Complete and test an isolated Staff-first additive projection with ownership, repeated statuses, chronology, deduplication, closed/null/legacy cases and privacy before implementing the requested stepper alerts; do not deploy as part of this review. The ImageViewer overlay itself has no verified load-error retry; browser paging/zoom, failed or expired photo interaction, wider/larger-text layouts, Android/iOS and assistive technology remain unverified. Existing Graphify generated changes were preserved.
+
+
+## Luke ticket timeline verification — 2026-12-03
+
+The earlier partial handoff is superseded. Staff's owner-scoped complaint reader now projects nullable current active-memo linkage, a whitelisted current rejection reason, and whether each consumer-published memo update was published while the report was attached. Confirmed reassignment, carryover assignment to a new trip, and immediate handoff capture one idempotent, fixed consumer-safe addendum for each eligible finalized active memo in the same transaction; private reasons and crew identities are not included. A first assignment and staff-only crew-change reports are not treated as confirmed reassignments. The reader excludes generated crew updates predating the current membership. Historical reassignment details that were never captured cannot be reconstructed.
+
+Mobile retains descriptions for reached steps, uses PanelUI Alert with its warning indicator beneath the appropriate step, and only places a published update when attachment and an unambiguous ordered status interval are known. Legacy, tied, incomplete or pre-attachment updates remain in the separate update list. Existing notification messages never determine active linkage. Current rejection reasons are not copied onto earlier rejection visits. Old clients tolerate the additive fields; older APIs yield neutral legacy behavior. Verify and release the Staff API before the dependent Mobile client; no migration, deployment or publication was performed here.
+
+Verification: 33 focused Staff tests and Staff build passed; 68 focused Mobile tests, TypeScript and scoped lint passed. The vendored ImageViewer produced 74 lint warnings, matching its original warning count; no scoped lint errors. Full Mobile suite: 696/697, with the previously recorded Staff/Mobile shared-contract-document mirror mismatch as the sole failure. Browser fixtures verified the previous-step description and active-link alert, photo 2 to 3 and back, 2.5x zoom, close, and an intercepted image failure followed by successful retry. Home surfaces measured 104px at 320, 393 and 834px with the fixture advisory and Facebook posts. Browser guest feed through the loopback read-only API bridge returned HTTP 200; write methods are rejected. Existing Graphify churn was preserved.
+
+Remaining: Staff SQL/transaction tests use mocks, so a disposable database rehearsal of the new projection and event capture is required before release. No production writes or real-account sign-in were performed. Native Android/iOS, system large-text scaling, screen readers and physical swipe/pinch remain unverified. The loopback bridge is public-read-only; it does not support authenticated API flows or expose the unshipped Staff code.

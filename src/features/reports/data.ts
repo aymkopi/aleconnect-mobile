@@ -144,6 +144,7 @@ export type IncidentPublicUpdate = {
 
 export type ConsumerServiceMemoUpdate = {
   id: string;
+  appliesToReportAtPublication?: boolean | null;
   type: "additional_detail" | "operational_note" | "correction";
   body: string;
   publishedAt: string;
@@ -160,6 +161,8 @@ export type ReportDetail = Report & {
   serviceRequest?: ServiceRequestProgress | null;
   imageUrlsExpiresAt: string | null;
   consumerMessage: string | null;
+  linkedToActiveIncident?: boolean | null;
+  currentRejectionReason?: string | null;
   actionDesired: string | null;
   purok: string | null;
   barangayPsgc: string | null;
@@ -298,6 +301,7 @@ function parseConsumerServiceMemoUpdate(
     : null;
   return {
     id,
+    appliesToReportAtPublication: typeof value.appliesToReportAtPublication === "boolean" ? value.appliesToReportAtPublication : null,
     type: type as ConsumerServiceMemoUpdate["type"],
     body,
     publishedAt,
@@ -390,11 +394,17 @@ export function parseReportDetailResponse(value: unknown): ReportDetail {
         .map(parseReportHistoryItem)
         .filter((item): item is ReportHistoryItem => item !== null)
     : [];
-  const consumerUpdates = Array.isArray(report.consumerUpdates)
+  const parsedConsumerUpdates = Array.isArray(report.consumerUpdates)
     ? report.consumerUpdates
         .map(parseConsumerServiceMemoUpdate)
         .filter((update): update is ConsumerServiceMemoUpdate => update !== null)
     : publicUpdates.map(legacyConsumerServiceMemoUpdate);
+  const seenUpdateIds = new Set<string>();
+  const consumerUpdates = parsedConsumerUpdates.filter(update => {
+    if (seenUpdateIds.has(update.id)) return false;
+    seenUpdateIds.add(update.id);
+    return true;
+  });
 
   return {
     ...(report as unknown as ReportDetail),
@@ -414,6 +424,8 @@ export function parseReportDetailResponse(value: unknown): ReportDetail {
         ? report.imageUrlsExpiresAt
         : null,
     consumerMessage: normalizeConsumerMessage(report.consumerMessage),
+    linkedToActiveIncident: typeof report.linkedToActiveIncident === "boolean" ? report.linkedToActiveIncident : null,
+    currentRejectionReason: normalizeConsumerMessage(report.currentRejectionReason),
     unreadNotificationIds: normalizeUnreadReportNotificationIds(report.unreadNotificationIds),
   };
 }

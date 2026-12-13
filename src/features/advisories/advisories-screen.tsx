@@ -19,6 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { matchesUpdate, updateRoute } from "./presentation";
 import { PublisherCard } from "./publisher-card";
 import { useUpdateFeed } from "./use-update-feed";
+const CARD_GAP = 12;
+
 export default function AdvisoriesScreen() {
   const insets = useSafeAreaInsets(),
     router = useRouter(),
@@ -58,7 +60,7 @@ export default function AdvisoriesScreen() {
             onPress={() => router.push(updateRoute(item))}
           />
         )}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: CARD_GAP }} />}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 8,
@@ -67,7 +69,7 @@ export default function AdvisoriesScreen() {
         refreshing={refreshing}
         onRefresh={refresh}
         ListHeaderComponent={
-          <View className="gap-3 pb-2">
+          <View className="gap-3" style={{ paddingBottom: stories.length ? CARD_GAP : 8 }}>
             <PreviewLabel />
             <MainPageHeader title="Advisories" />
             <GuideStep chapter="advisories" target="search" onActivate={() => scrollRef.current?.scrollToOffset({ offset: 0, animated: false })}>
@@ -137,7 +139,7 @@ export default function AdvisoriesScreen() {
                 onAction={refresh}
               />
             ) : null}
-            <GuideStep chapter="advisories" target="feed"
+            <GuideStep chapter="advisories" target="feed" style={{ gap: CARD_GAP }}
               title={featured ? undefined : feed.error && !hasData ? "Reconnect for updates" : "Updates appear here"}
               description={featured ? undefined : feed.error && !hasData ? "The feed could not load. Close the guide and choose Try again to reconnect. Public notices remain available to guests." : "Published notices and posts will appear here. Open an available card for schedules, affected areas and the full message."}
               onLayout={(event) => { feedOffset.current = event.nativeEvent.layout.y; }} onActivate={() => scrollRef.current?.scrollToOffset({ offset: feedOffset.current, animated: false })}>
