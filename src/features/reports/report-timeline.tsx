@@ -1,33 +1,38 @@
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Info } from "lucide-react-native";
+import { Alert } from "@/components/panelui/alert";
+import { Button } from "@/components/panelui/button";
+import { useAppColors } from "@/hooks/use-app-colors";
 import { useUniwind } from "uniwind";
 import { consumerTicketStatusColors } from "./status";
 import { Text } from "@/components/panelui/text";
-import { Alert } from "@/components/panelui/alert";
 import {
-  consumerMessageTimelineIndex,
   consumerTicketStatusLabel,
   formatReportDate,
   type ReportDetail,
+  type ConsumerServiceMemoUpdate,
 } from "./data";
 import {
   consumerClosureNote,
-  reportStatusDescription,
+  memoUpdatesByHistoryId,
+  reportTimelineDescription,
   reportTimelineRows,
 } from "./detail-presentation";
 
-export function ReportTimeline({ report }: { report: ReportDetail }) {
+export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: ReportDetail; onStatusInfo: () => void; onUpdate: (update: ConsumerServiceMemoUpdate) => void }) {
+  const [primary] = useAppColors(["primary"]);
   const { theme } = useUniwind();
   const dark = theme === "dark" || theme.endsWith("-dark");
   const rows = reportTimelineRows(report);
-  const messageIndex = consumerMessageTimelineIndex(
-    rows.map((row) => ({
-      toStatus: row.status,
-      changedAt: row.changedAt ?? "",
-    })),
-    report.consumerMessage,
-  );
+  const updates = memoUpdatesByHistoryId(report);
+  const last = report.history.at(-1);
+  const legacyReason = last?.toStatus === "rejected" && last.note !== "Your report could not be accepted." ? last.note : null;
+  const rejectionReason = report.currentRejectionReason ?? legacyReason;
   return (
     <View className="rounded-xl bg-card p-3">
+      <View style={{ position: "absolute", right: 4, top: 4, zIndex: 1 }}>
+        <Button variant="ghost" size="icon" accessibilityLabel="What the statuses mean" onPress={onStatusInfo}><Info size={20} color={primary} /></Button>
+      </View>
       {rows.map((row, index) => (
         <View key={`${row.id}:${index}`} className="flex-row gap-3">
           <View className="items-center w-4">
@@ -44,7 +49,7 @@ export function ReportTimeline({ report }: { report: ReportDetail }) {
           </View>
           <View
             className="flex-1 gap-0.5"
-            style={{ paddingBottom: index < rows.length - 1 ? 16 : 0 }}
+            style={{ paddingBottom: index < rows.length - 1 ? 16 : 0, paddingRight: index === 0 ? 44 : 0 }}
           >
             {!report.closurePolicy&&rows.some(item=>(item.followUpCycle??0)>0)&&(index===0||row.followUpStart)?<Text size="xs" weight="semibold" className="text-primary mb-2">{row.followUpCycle?`Follow-up ${row.followUpCycle}`:"Initial report"}</Text>:null}
             <Text size="sm" weight={row.current ? "semibold" : "normal"}>
@@ -67,29 +72,17 @@ export function ReportTimeline({ report }: { report: ReportDetail }) {
                   </Alert.Description>
                 </Alert.Content>
               </Alert>
-            ) : row.note ? (
-              <Text size="xs" muted>
-                {row.note}
-              </Text>
-            ) : row.current && row.status ? (
-              <Text size="xs" muted>
-                {reportStatusDescription[row.status]}
-              </Text>
+            ) : reportTimelineDescription(row) ? (
+              <Text size="xs" muted>{reportTimelineDescription(row)}</Text>
             ) : null}
             {!row.changedAt && row.current ? (
               <Text size="xs" muted>
                 Status change time is not available.
               </Text>
             ) : null}
-            {index === messageIndex && report.consumerMessage ? (
-              <Alert variant="warning" className="mt-3">
-                <Alert.Indicator iconProps={{ size: 14 }} />
-                <Alert.Content>
-                  <Alert.Title className="text-xs font-semibold">Linked to an active incident</Alert.Title>
-                  <Alert.Description className="text-xs">{report.consumerMessage}</Alert.Description>
-                </Alert.Content>
-              </Alert>
-            ) : null}
+            {row.current && row.status && report.linkedToActiveIncident === true ? <TimelineAlert title="Linked to an active incident" body={report.consumerMessage ?? "Your report is linked to an incident ALECO is addressing."} /> : null}
+            {row.current && row.status === "rejected" && rejectionReason ? <TimelineAlert title="Reason from ALECO" body={rejectionReason} /> : null}
+            {(updates[row.id] ?? []).map(update => <TimelineAlert key={update.id} title="Service Memo update" body={update.body} timestamp={formatReportDate(update.publishedAt)} onPress={() => onUpdate(update)} />)}
           </View>
         </View>
       ))}
@@ -100,4 +93,12 @@ export function ReportTimeline({ report }: { report: ReportDetail }) {
       ) : null}
     </View>
   );
+}
+
+function TimelineAlert({ title, body, timestamp, onPress }: { title: string; body: string; timestamp?: string; onPress?: () => void }) {
+  const content = <Alert variant="warning" className="mt-3"><Alert.Indicator iconProps={{ size: 14 }} /><Alert.Content>
+    <Alert.Title className="text-xs font-semibold">{title}</Alert.Title><Alert.Description className="text-xs">{body}</Alert.Description>
+    {timestamp ? <Text size="xs" muted>{timestamp}</Text> : null}
+  </Alert.Content></Alert>;
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${body}`} onPress={onPress}>{content}</Pressable> : content;
 }

@@ -1,6 +1,7 @@
 import { DataNotice, DataState } from "@/components/data-state";
 import { appScrollableBottomPadding } from "@/components/floating-app-bar";
 import { Button } from "@/components/panelui/button";
+import { ImageViewer } from "@/components/panelui/image-viewer";
 import { ConsumerUpdatesSection } from "./consumer-updates-section";
 import { ConsumerRatingAction } from './consumer-rating-action';
 import { ServiceRequestProgressCard } from "@/features/services/service-request-fields";
@@ -49,7 +50,7 @@ import {
   publishedRestorationEstimate,
   reportAccessUnavailable,
   reportDetailScope,
-  reportRejectionReason,
+  memoUpdatesByHistoryId,
 } from "./detail-presentation";
 import {
   ExtendedOutageStatusCard,
@@ -81,6 +82,7 @@ function EvidenceThumbnail({
   index,
   count,
   expired,
+  fallback,
   onPress,
   onError,
 }: {
@@ -88,58 +90,31 @@ function EvidenceThumbnail({
   index: number;
   count: number;
   expired: boolean;
+  fallback: boolean;
   onPress: () => void;
   onError: () => void;
 }) {
   const focused = useIsFocused();
   const [phase, setPhase] = useState<"loading" | "loaded" | "error">("loading");
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`View evidence photo ${index + 1} of ${count}`}
-      className="flex-1 rounded-xl overflow-hidden bg-muted"
-      style={{ height: 80 }}
-      onPress={onPress}
-    >
-      {expired ? (
-        <View className="flex-1 items-center justify-center">
-          <Text size="xs" muted>
-            Photo expired
-          </Text>
-        </View>
-      ) : (
-        <>
-          <Image
-            source={{ uri }}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            style={{ width: "100%", height: "100%" }}
-            accessibilityLabel={`Evidence thumbnail ${index + 1}`}
-            onLoad={() => setPhase("loaded")}
-            onError={() => {
-              setPhase("error");
-              onError();
-            }}
-          />
-          {phase !== "loaded" ? (
-            <View className="absolute inset-0 items-center justify-center bg-muted">
-              {phase === "error" ? (
-                <Text size="xs" muted>
-                  Tap to retry
-                </Text>
-              ) : (
-                <Skeleton
-                  animated={focused}
-                  className="absolute inset-0 rounded-lg"
-                  label={`Loading evidence photo ${index + 1}`}
-                />
-              )}
-            </View>
-          ) : null}
-        </>
-      )}
-    </Pressable>
+  const content = expired ? (
+    <View className="flex-1 items-center justify-center"><Text size="xs" muted>Photo expired</Text></View>
+  ) : (
+    <>
+      <Image source={{ uri }} contentFit="cover" cachePolicy="memory-disk"
+        style={{ width: "100%", height: "100%" }} accessible={false}
+        onLoad={() => setPhase("loaded")}
+        onError={() => { setPhase("error"); onError(); }} />
+      {phase !== "loaded" ? <View className="absolute inset-0 items-center justify-center bg-muted">
+        {phase === "error" ? <Text size="xs" muted>Tap to retry</Text> :
+          <Skeleton animated={focused} className="absolute inset-0 rounded-lg" label={`Loading evidence photo ${index + 1}`} />}
+      </View> : null}
+    </>
   );
+  if (fallback || expired || phase === "error") return <Pressable accessibilityRole="button"
+    accessibilityLabel={`View evidence photo ${index + 1} of ${count}`}
+    className="flex-1 rounded-xl overflow-hidden bg-muted" style={{ height: 80 }} onPress={onPress}>{content}</Pressable>;
+  return <ImageViewer.Trigger source={{ uri }} alt={`Evidence photo ${index + 1} of ${count}`}
+    caption="Original report evidence" radius={12} disabled={phase !== "loaded"} className="flex-1 h-20 rounded-xl bg-muted">{content}</ImageViewer.Trigger>;
 }
 
 function ServiceUpdateView({
@@ -278,6 +253,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
     update: ConsumerServiceMemoUpdate;
   } | null>(null);
   const [readReceiptError, setReadReceiptError] = useState(false);
+  const [failedEvidenceKey, setFailedEvidenceKey] = useState<string | null>(null);
   const markedUpdates = useRef<string>("");
   const read = useScopedRead<{
     report: ReportDetail | null;
@@ -432,9 +408,11 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
     uri: expired ? "" : uri,
     status: expired ? ("failed" as const) : ("ready" as const),
   }));
+  const evidenceKey = JSON.stringify([scope, report?.imageUrls, report?.imageUrlsExpiresAt]);
   const selectedUpdate =
     updateSelection?.scope === scope ? updateSelection.update : null;
-  const rejectionReason = report ? reportRejectionReason(report) : null;
+  const placedMemoIds = new Set(report ? Object.values(memoUpdatesByHistoryId(report)).flat().map(update => update.id) : []);
+  const otherMemoUpdates = report?.consumerUpdates.filter(update => !placedMemoIds.has(update.id)) ?? [];
   const waiting =
     sessionLoading || (!accountContext && accountLoading) || read.busy;
   const accountUnavailable = Boolean(
@@ -547,40 +525,20 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
               onAction={refresh}
             />
           ) : null}
-          {report.status === "rejected" ? (
-            <View className="rounded-xl bg-card p-3 gap-1">
-              <Text size="sm" weight="semibold">
-                Reason from ALECO
-              </Text>
-              <Text size="sm">
-                {rejectionReason ??
-                  "A rejection reason has not been published. Contact ALECO for more information."}
-              </Text>
-            </View>
-          ) : null}
           {readReceiptError ? (
             <Text size="xs" muted>
               Could not mark this update as read. It stays unread until you
               reopen the report online.
             </Text>
           ) : null}
-          <ReportTimeline report={report} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start"
-            onPress={() =>
-              router.push({
-                pathname: "/reports/timeline",
-                params: {
-                  id,
-                  ...(serviceAccountId ? { serviceAccountId } : {}),
-                },
-              })
-            }
-          >
-            What the statuses mean <ChevronRight size={16} color={primary} />
-          </Button>
+          <ReportTimeline report={report} onStatusInfo={() => router.push({
+            pathname: "/reports/timeline",
+            params: { id, ...(serviceAccountId ? { serviceAccountId } : {}) },
+          })} onUpdate={(update) => { setViewer(null); setUpdateSelection({ scope, update }); }} />
+          {report.consumerMessage && report.linkedToActiveIncident == null ? <View className="rounded-lg bg-warning-soft p-3 gap-1.5">
+            <Text size="xs" weight="semibold">Update from ALECO</Text>
+            <Text size="sm">{report.consumerMessage}</Text>
+          </View> : null}
           <View className="rounded-xl bg-card p-3 gap-2">
             <DetailRow label="Type" value={report.typeTitle} />
             <DetailRow label="Category" value={report.categoryTitle} />
@@ -626,13 +584,16 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
           </View>
 
           {!fixtures && session && accountContext && report.serviceAccountId && accountContext.authorizedServiceAccountIds.includes(report.serviceAccountId) ? <ConsumerUpdatesSection key={`${scope}:consumer-updates`} ticketId={report.id} serviceAccountId={report.serviceAccountId} scope={{ principalId: session.user.id, identityUserId: accountContext.identityUserId, accessRevision: accountContext.accessRevision, authorizedServiceAccountIds: accountContext.authorizedServiceAccountIds }} featureAvailable={accountContext.capabilities.reportUpdates === true} retired={Boolean(report.closurePolicy)} serviceFeedbackAvailable={accountContext.capabilities.serviceFeedback === true} active={focused} ticketNumber={report.ticketNumber} title={report.title} refreshRequest={refreshing} onOpen={() => router.push({ pathname: "/reports/follow-up", params: { id: report.id, serviceAccountId: report.serviceAccountId! } })} /> : null}
-          {report.closurePolicy&&["resolved","closed"].includes(report.status??"")?<View className="gap-2">{report.status==="resolved"&&report.closurePolicy.closesAt?<Text size="xs" muted>Closes {formatReportDate(report.closurePolicy.closesAt)}</Text>:null}<Button variant="outline" onPress={()=>router.push("/reports/new")}>Report another issue</Button></View>:null}
           {report.serviceRequest ? <ServiceRequestProgressCard value={report.serviceRequest} /> : null}
           <View className="gap-2">
             <Text weight="medium" size="sm">
               Evidence
             </Text>
             {photos.length ? (
+              <ImageViewer key={scope} closeLabel="Close evidence photo" onImageError={(index) => {
+                if (scopeRef.current !== scope) return;
+                setFailedEvidenceKey(evidenceKey); refreshEvidenceOnce(); setViewer({ scope, index });
+              }}>
               <View className="flex-row gap-2">
                 {photos.slice(0, 3).map((photo, index) => (
                   <EvidenceThumbnail
@@ -641,7 +602,8 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
                     index={index}
                     count={photos.length}
                     expired={expired}
-                    onError={refreshEvidenceOnce}
+                    fallback={failedEvidenceKey === evidenceKey}
+                    onError={() => { setFailedEvidenceKey(evidenceKey); refreshEvidenceOnce(); }}
                     onPress={() => {
                       if (expired) refreshEvidenceOnce();
                       setUpdateSelection(null);
@@ -650,6 +612,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
                   />
                 ))}
               </View>
+              </ImageViewer>
             ) : (
               <Text size="xs" muted>
                 No evidence photos are available for this report.
@@ -688,12 +651,12 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
               });
             }}
           />
-          {report.consumerUpdates.length ? (
+          {otherMemoUpdates.length ? (
             <View className="gap-2">
               <Text weight="semibold" size="sm">
                 Service Memo updates
               </Text>
-              {report.consumerUpdates.map((update) => (
+              {otherMemoUpdates.map((update) => (
                 <Pressable
                   key={update.id}
                   accessibilityRole="button"
@@ -739,6 +702,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
               </>
             ) : null}
           </View>
+          {report.closurePolicy&&["resolved","closed"].includes(report.status??"")?<View className="gap-2">{report.status==="resolved"&&report.closurePolicy.closesAt?<Text size="xs" muted>Closes {formatReportDate(report.closurePolicy.closesAt)}</Text>:null}<Button variant="outline" onPress={()=>router.push("/reports/new")}>Report another issue</Button></View>:null}
           <EvidencePhotoViewer
             key={scope}
             photos={photos}

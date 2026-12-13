@@ -92,7 +92,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
-import { XIcon } from '@/components/panelui/icons';
+import { ChevronLeftIcon, ChevronRightIcon, XIcon } from '@/components/panelui/icons';
 import { useControllableState } from '@/components/panelui/controllable-state';
 import { ModalPortal } from '@/components/panelui/portal';
 import { Scrim } from '@/components/panelui/scrim';
@@ -254,6 +254,8 @@ export interface ImageViewerProps {
   /** Initial page when uncontrolled. */
   defaultIndex?: number;
   onIndexChange?: (index: number) => void;
+  /** Called after closing when the active source fails to load. */
+  onImageError?: (index: number) => void;
   /**
    * Blur the page behind the picture. Needs the optional `expo-blur`, and dims
    * instead without it. Reduce Transparency draws an opaque backdrop.
@@ -290,6 +292,7 @@ function ImageViewerRoot({
   index,
   defaultIndex = 0,
   onIndexChange,
+  onImageError,
   blur = true,
   maxScale = 4,
   doubleTapScale = 2.5,
@@ -319,6 +322,7 @@ function ImageViewerRoot({
   const [mounted, setMounted] = useState(isOpen);
   if (isOpen && !mounted) setMounted(true);
   const [hiddenId, setHiddenId] = useState<string | null>(null);
+  const pendingImageError = useRef<number | null>(null);
 
   const openItem = useCallback(
     (id: string) => {
@@ -334,7 +338,15 @@ function ImageViewerRoot({
   const exited = useCallback(() => {
     setMounted(false);
     setHiddenId(null);
-  }, []);
+    const failed = pendingImageError.current;
+    pendingImageError.current = null;
+    if (failed !== null) onImageError?.(failed);
+  }, [onImageError]);
+  const handleImageError = useCallback((failed: number) => {
+    if (!onImageError || pendingImageError.current !== null) return;
+    pendingImageError.current = failed;
+    setOpen(false);
+  }, [onImageError, setOpen]);
 
   useBackHandler(isOpen, requestClose);
 
@@ -353,6 +365,7 @@ function ImageViewerRoot({
             open={isOpen}
             index={page}
             onIndexChange={setPage}
+            onImageError={handleImageError}
             onRequestClose={requestClose}
             onExited={exited}
             onShow={setHiddenId}
@@ -573,6 +586,7 @@ interface ViewerOverlayProps {
   open: boolean;
   index: number;
   onIndexChange: (index: number) => void;
+  onImageError: (index: number) => void;
   onRequestClose: () => void;
   onExited: () => void;
   onShow: (id: string | null) => void;
@@ -591,6 +605,7 @@ function ViewerOverlay({
   open,
   index,
   onIndexChange,
+  onImageError,
   onRequestClose,
   onExited,
   onShow,
@@ -609,6 +624,10 @@ function ViewerOverlay({
   const count = items.length;
   const page = count ? clamp(index, 0, count - 1) : 0;
   const item = items[page];
+  const [failedItems, setFailedItems] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    if (open && item && failedItems.has(item.id)) onImageError(page);
+  }, [failedItems, item, onImageError, open, page]);
 
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -1116,6 +1135,7 @@ function ViewerOverlay({
               <ViewerPage
                 key={entry.id}
                 item={entry}
+                onLoadError={() => setFailedItems(current => current.has(entry.id) ? current : new Set(current).add(entry.id))}
                 at={at}
                 left={at * pageWidth}
                 viewport={{ width: W, height: H }}
@@ -1164,14 +1184,22 @@ function ViewerOverlay({
             <View className="h-10 w-10" />
           )}
           {count > 1 ? (
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              className="rounded-full bg-background/80 px-3 py-1.5"
-            >
+            <View className="flex-row items-center rounded-full bg-background/80">
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous photo"
+                disabled={page === 0} accessibilityState={{ disabled: page === 0 }}
+                onPress={() => onIndexChange(page - 1)} hitSlop={4}
+                className="h-10 w-10 items-center justify-center" style={{ opacity: page === 0 ? 0.35 : 1 }}>
+                <ChevronLeftIcon size={18} color={iconColour} />
+              </Pressable>
               <Text size="sm" weight="medium" className="tabular-nums text-foreground">
                 {`${page + 1} of ${count}`}
               </Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next photo"
+                disabled={page === count - 1} accessibilityState={{ disabled: page === count - 1 }}
+                onPress={() => onIndexChange(page + 1)} hitSlop={4}
+                className="h-10 w-10 items-center justify-center" style={{ opacity: page === count - 1 ? 0.35 : 1 }}>
+                <ChevronRightIcon size={18} color={iconColour} />
+              </Pressable>
             </View>
           ) : null}
           <View className="h-10 w-10" />
@@ -1197,6 +1225,7 @@ function ViewerOverlay({
 
 interface ViewerPageProps {
   item: ViewerItem;
+  onLoadError: () => void;
   at: number;
   left: number;
   viewport: Size;
@@ -1224,6 +1253,7 @@ interface ViewerPageProps {
  */
 function ViewerPage({
   item,
+  onLoadError,
   at,
   left,
   viewport,
@@ -1305,6 +1335,7 @@ function ViewerPage({
         <Animated.View style={[{ position: 'absolute' }, pictureStyle]}>
           <Image
             source={item.source}
+            onError={onLoadError}
             resizeMode="cover"
             accessible={false}
             style={StyleSheet.absoluteFill}

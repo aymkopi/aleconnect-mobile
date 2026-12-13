@@ -11,7 +11,7 @@
 
 - [New report limits and map pin](tasks/new-report-pin-limits.md): source4d6907d merged/pushed with `[skip ci]`; zero Actions, combined573 tests/types/scoped lint/harness and browser limits/geometry verify. Task worktree/local branch removed; hash-verified evidence retained in `.cache/recovery/new-report-pin-limits-20261023`. Unrelated edits/stashes/worktrees preserved; native acceptance/release remain separate.
 
-- [Mobile service UX](tasks/mobile-service-ux.md): isolated Mobile/Staff PRs in preparation; simpler Login, four Home actions, official links, shared card pilot and searchable report types. The merged PR25 Tour fix is preserved and reverified. Migration/deployment/native acceptance remain separate.
+- [Mobile service UX](tasks/mobile-service-ux.md): activity-card and report-detail preview integrated into the dispatch lifecycle branch. The companion Staff projection remains separate; database rehearsal, Staff-first release and native acceptance remain open.
 
 - [Account-location advisory alerts](tasks/account-advisory-alerts.md): Staffb3c6a9ac/Mobile56deee3 merged into main/master with `[skip ci]`; zero Actions runs and Cloudflare build skipped. Staff27/Mobile569 tests, build/types/lint, browser and connected-tablet fixture acceptance pass. Both APKs and all unrelated work are preserved. Deployment, old queued audiences and real mapping/provider delivery remain separate gates.
 
