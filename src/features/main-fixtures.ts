@@ -55,6 +55,22 @@ export const fixtureReports: Report[] = [
     status: "resolved",
     displayAddress: "Rawis, Legazpi City",
   },
+  {
+    id: "fixture-4",
+    serviceAccountId: "fixture-home",
+    accountName: "Home",
+    accountNumber: "10004821",
+    ticketNumber: "TK-SAMPLE-0004",
+    title: "Service connection inspection",
+    categoryTitle: "Service drop",
+    categoryId: "service",
+    typeTitle: "Service Drop",
+    typeId: "service",
+    createdAt: "2026-10-03T02:00:00Z",
+    statusChangedAt: "2026-10-05T02:00:00Z",
+    status: "closed",
+    displayAddress: "Sample location, Legazpi City",
+  },
 ];
 export const fixtureUpdates: MobilePublicUpdate[] = [
   {

@@ -24,6 +24,8 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
   const reached =
     status === "rejected"
       ? (["under_review", "rejected"] as ConsumerTicketStatus[])
+      : id === "fixture-4" && status === "closed"
+        ? (["under_review", "verified", "dispatched", "in_progress", "closed"] as ConsumerTicketStatus[])
       : stages.slice(0, stages.indexOf(status as ConsumerTicketStatus) + 1);
   return {
     ...base,
@@ -63,6 +65,8 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
       note:
         toStatus === "rejected"
           ? "The selected account does not match the service location. Please confirm your account and location before creating another report."
+          : id === "fixture-4" && toStatus === "closed"
+            ? "Consumer no response: No answer to calls. The crew attempted to contact the consumer before closing the report."
           : null,
     })),
     publicUpdates: [],
