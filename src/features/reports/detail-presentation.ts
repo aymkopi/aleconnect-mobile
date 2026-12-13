@@ -16,6 +16,18 @@ export const reportStatusDescription: Record<ConsumerTicketStatus, string> = {
   closed: "This report is closed.",
 };
 
+export function consumerClosureNote(note: string): { title: string; description: string } {
+  const prefix = "Consumer no response: ";
+  if (!note.startsWith(prefix)) return { title: "Closure notes", description: note };
+  const reason = note.slice(prefix.length).trim();
+  if (!reason) return { title: "Consumer no response", description: note };
+  const punctuated = /[.!?]$/.test(reason) ? reason : `${reason}.`;
+  return {
+    title: "Consumer no response",
+    description: `ALECO closed this report for the following reason: ${punctuated} If you still need help, contact ALECO or submit a new report with your current contact and location details.`,
+  };
+}
+
 export function reportDetailScope(input: {
   principalId: string | null;
   sessionId: string | null;

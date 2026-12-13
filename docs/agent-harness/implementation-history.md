@@ -1195,3 +1195,10 @@ Final gates: Staff85 focused tests, production TypeScript/Vite build and scoped 
 - Verification: focused tests, scoped lint, read-only review and160browser layout cases; candidate full-suite/type evidence and baseline dependency limits are in the [handoff](tasks/child-app-header.md).
 - Remaining risks: native Android/iOS rendering and gestures are unverified. Saved reports, queues, tested APKs and unrelated primary work are preserved; no native release or deployment.
 - Next: source-only PR integration with CI skipped, then separate native inspection.
+
+## 2026-12-13 — Closed report note alert
+
+- Scope: Added PanelUI Alert with the requested CLI and rendered Closed-step history notes in its info variant and linked-incident messages in its warning variant. No-response notes use that phrase as the alert title, retain the recorded reason and explain how to seek further help. Other status notes retain their existing presentation.
+- Verification: Mobile typecheck, scoped lint and eight report-detail tests pass, including selected and custom closure reasons; the labelled closed-report and linked-incident fixtures previously rendered their alerts in the web preview. The closed fixture now contains both messages and the alerts use smaller icons and text; browser access was unavailable for a final visual recheck. Metro Fast Refresh was verified before this follow-up.
+- Remaining risks: Native device rendering and release remain unverified.
+- Next: Continue visual review in the local preview; build and publish a new native release only when requested.

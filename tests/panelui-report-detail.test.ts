@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  consumerClosureNote,
   reportDetailScope,
   reportTimelineRows,
   reportRejectionReason,
@@ -17,6 +18,16 @@ const report = {
   createdAt: "2026-10-07T00:00:00Z",
   history: [],
 };
+
+test("closure explanation keeps the recorded reason and offers a next step", () => {
+  const result = consumerClosureNote("Consumer no response: No answer to calls");
+  assert.equal(result.title, "Consumer no response");
+  assert.match(result.description, /No answer to calls\./);
+  assert.match(result.description, /contact ALECO or submit a new report/);
+  assert.match(consumerClosureNote("Consumer no response: Gate locked. Called twice!").description, /Gate locked\. Called twice!/);
+  assert.deepEqual(consumerClosureNote("Closed after follow-up"), { title: "Closure notes", description: "Closed after follow-up" });
+  assert.equal(consumerClosureNote("Consumer no response: ").description, "Consumer no response: ");
+});
 
 test("missing history shows only the confirmed current status without inventing its timestamp", () => {
   const rows = reportTimelineRows(report);

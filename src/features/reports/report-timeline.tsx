@@ -1,8 +1,8 @@
 import { View } from "react-native";
-import { TriangleAlert } from "lucide-react-native";
 import { useUniwind } from "uniwind";
 import { consumerTicketStatusColors } from "./status";
 import { Text } from "@/components/panelui/text";
+import { Alert } from "@/components/panelui/alert";
 import {
   consumerMessageTimelineIndex,
   consumerTicketStatusLabel,
@@ -10,6 +10,7 @@ import {
   type ReportDetail,
 } from "./data";
 import {
+  consumerClosureNote,
   reportStatusDescription,
   reportTimelineRows,
 } from "./detail-presentation";
@@ -54,7 +55,19 @@ export function ReportTimeline({ report }: { report: ReportDetail }) {
                 {formatReportDate(row.changedAt)}
               </Text>
             ) : null}
-            {row.note ? (
+            {row.note && row.status === "closed" ? (
+              <Alert variant="info" className="mt-3">
+                <Alert.Indicator iconProps={{ size: 14 }} />
+                <Alert.Content>
+                  <Alert.Title className="text-xs font-semibold">
+                    {consumerClosureNote(row.note).title}
+                  </Alert.Title>
+                  <Alert.Description className="text-xs">
+                    {consumerClosureNote(row.note).description}
+                  </Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : row.note ? (
               <Text size="xs" muted>
                 {row.note}
               </Text>
@@ -69,15 +82,13 @@ export function ReportTimeline({ report }: { report: ReportDetail }) {
               </Text>
             ) : null}
             {index === messageIndex && report.consumerMessage ? (
-              <View className="rounded-lg bg-warning-soft p-3 gap-1.5 mt-2">
-                <View className="flex-row items-center gap-2">
-                  <TriangleAlert size={16} color={consumerTicketStatusColors("under_review", dark).foreground} />
-                  <Text size="xs" weight="semibold" className="flex-1">
-                    Linked to an active incident
-                  </Text>
-                </View>
-                <Text size="sm">{report.consumerMessage}</Text>
-              </View>
+              <Alert variant="warning" className="mt-3">
+                <Alert.Indicator iconProps={{ size: 14 }} />
+                <Alert.Content>
+                  <Alert.Title className="text-xs font-semibold">Linked to an active incident</Alert.Title>
+                  <Alert.Description className="text-xs">{report.consumerMessage}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             ) : null}
           </View>
         </View>
