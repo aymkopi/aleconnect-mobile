@@ -13,6 +13,8 @@ This repo owns consumer UI, native configuration, private device storage, and Ex
 
 Handle routine changes directly; load a specialist only for the affected contract, durable sync, native release, or a requested audit. Plan multi-step work proportionally.
 
+For substantial commits and releases, follow [commit and release notes](docs/commit-and-release-notes.md): use a Conventional Commit title and detailed, applicable Markdown sections with concrete behavior, compatibility, and verified outcomes.
+
 ## Verification and handoff
 
 | Change | Checks |

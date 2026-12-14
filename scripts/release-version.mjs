@@ -5,7 +5,7 @@ import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const alphaPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-alpha\.([1-9]\d*)$/;
+const alphaPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-alpha(?:\.([1-9]\d*))?$/;
 const isAlphaTag = tag => typeof tag === 'string' && tag.startsWith('v') && alphaPattern.test(tag.slice(1));
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n');
@@ -14,12 +14,13 @@ const digest = path => createHash('sha256').update(readFileSync(path)).digest('h
 function alphaParts(version) {
   const match = alphaPattern.exec(version);
   assert.ok(match, `Require an alpha SemVer, received ${version}`);
-  const parts = match.slice(1).map(Number);
+  // SemVer orders an unnumbered alpha before numbered alpha history on the same core.
+  const parts = [...match.slice(1, 4).map(Number), Number(match[4] ?? 0)];
   assert.ok(parts.every(Number.isSafeInteger), 'Version component exceeds safe integer range');
   return parts;
 }
 
-function compareVersions(left, right) {
+export function compareVersions(left, right) {
   const a = alphaParts(left), b = alphaParts(right);
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
   return 0;
@@ -34,20 +35,18 @@ export function classifyCommits(messages) {
 
 export function nextRelease({current, messages = [], bump = 'auto', androidFloor} = {}) {
   assert.ok(['auto', 'alpha', 'patch', 'minor', 'major'].includes(bump), 'Invalid release bump');
-  let version = '1.0.0-alpha.1';
+  let version = '1.0.0-alpha';
   let impact = 'initial';
   if (current) {
     const parts = alphaParts(current.version);
     // shortcut: unclassified app commits default to patch; use Conventional Commits or a manual bump for higher impact.
     impact = bump === 'auto' ? classifyCommits(messages) ?? 'patch' : bump;
-    if (impact === 'alpha') parts[3]++;
-    else {
-      const index = {major: 0, minor: 1, patch: 2}[impact];
-      parts[index]++;
-      for (let i = index + 1; i < 3; i++) parts[i] = 0;
-      parts[3] = 1;
-    }
-    version = `${parts.slice(0, 3).join('.')}-alpha.${parts[3]}`;
+    // Treat the legacy alpha bump as a patch; never reuse a published core.
+    if (impact === 'alpha') impact = 'patch';
+    const index = {major: 0, minor: 1, patch: 2}[impact];
+    parts[index]++;
+    for (let i = index + 1; i < 3; i++) parts[i] = 0;
+    version = `${parts.slice(0, 3).join('.')}-alpha`;
     alphaParts(version);
   }
   const result = {version, bump: impact};
@@ -99,12 +98,38 @@ function outputs(env, values) {
   return values;
 }
 
-function releaseNotes(release, messages) {
-  const groups = {Added: [], Fixed: [], Changed: [], 'Breaking changes': []};
+export function releaseNotes(release, messages) {
+  const groups = {New: [], Added: [], Changed: [], Updated: [], Fixed: [], Removed: [], Security: [], Migration: [], 'Breaking changes': []};
+  const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   for (const message of messages) {
-    const title = message.split('\n')[0].replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    const impact = classifyCommits([message]);
-    groups[impact === 'major' ? 'Breaking changes' : impact === 'minor' ? 'Added' : impact === 'patch' ? 'Fixed' : 'Changed'].push(title);
+    const [title, ...body] = message.split(/\r?\n/);
+    let section;
+    let structured = false;
+    for (const line of body) {
+      const breaking = line.match(/^BREAKING[ -]CHANGE:\s*(\S.*)$/i);
+      if (breaking) {
+        groups['Breaking changes'].push(escape(breaking[1]));
+        structured = true;
+        section = undefined;
+        continue;
+      }
+      const heading = line.match(/^(?:#{1,3}\s*)?(New|Added|Changed|Updated|Fixed|Removed|Security|Migration|Breaking changes):?\s*$/i);
+      if (heading) {
+        section = Object.keys(groups).find(key => key.toLowerCase() === heading[1].toLowerCase());
+        continue;
+      }
+      const item = line.match(/^\s*-\s+(.+\S)\s*$/);
+      if (section && item) {
+        groups[section].push(escape(item[1]));
+        structured = true;
+      } else if (line.trim()) {
+        section = undefined;
+      }
+    }
+    if (!structured) {
+      const impact = classifyCommits([message]);
+      groups[impact === 'major' ? 'Breaking changes' : impact === 'minor' ? 'Added' : impact === 'patch' ? 'Fixed' : 'Changed'].push(escape(title));
+    }
   }
   const sections = Object.entries(groups).filter(([, items]) => items.length).map(([title, items]) => `### ${title}\n\n${[...new Set(items)].map(item => `- ${item}`).join('\n')}`);
   return [`# ${release.version}`, `Source: \`${release.sourceCommit}\`\n\nBump: ${release.bump}. All releases remain alpha prereleases.`, ...sections,

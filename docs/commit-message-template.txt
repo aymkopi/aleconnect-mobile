@@ -4,31 +4,34 @@
 # Describe this commit, not changes already shipped in an earlier commit.
 # Guidance: docs/commit-and-release-notes.md
 #
-# Added
+# ## New
+# - Major user-visible capability.
+#
+# ## Added
 # - New feature and its purpose.
 #
-# Changed
+# ## Changed
 # - Existing behavior before and after the change.
 #
-# Updated
+# ## Updated
 # - Dependency/configuration versions and compatibility.
 #
-# Fixed
+# ## Fixed
 # - Trigger, incorrect behavior, and corrected result.
 #
-# Security
+# ## Security
 # - Authorization, validation, or protection improved.
 #
-# Deprecated
+# ## Deprecated
 # - Still-supported feature, replacement, and removal plan.
 #
-# Removed
+# ## Removed
 # - Removed feature and replacement or migration path.
 #
-# Validation
+# ## Validation
 # - Checks run and results; label unverified acceptance.
 #
-# Migration
+# ## Migration
 # - Required schema/data/client steps and deployment order.
 #
 # BREAKING CHANGE: real incompatibility and upgrade steps.

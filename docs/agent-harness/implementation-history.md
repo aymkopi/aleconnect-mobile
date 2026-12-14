@@ -1,5 +1,12 @@
 # Implementation history
 
+## Release preparation and version format (2026-12-14)
+
+- Scope: use unnumbered alpha versions, retain numbered tag history, preserve detailed categorized release notes, and document the commit format in the agent harness.
+- Verification: focused allocation, Android/iOS release and note-format regressions pass; final release and artifact checks remain in progress.
+- Remaining risks: Staff deployment and current production schema verification precede dependent release; native and authenticated production acceptance are separate.
+- Next: complete the coordinated Staff-first release and verify exact-source artifacts.
+
 ## 2026-12-03 — OCI provider disclosure alpha release
 
 - Scope: integrate PR 30 and publish the authorized Mobile OCI/retained-Aiven privacy disclosure as `v1.9.2-alpha.1` from `c280fc46b97b4c942c56c3f154db99d8023a7e14`; keep backups and devices untouched.

@@ -1,13 +1,16 @@
 # Commit messages and release notes
 
-Use a short Conventional Commit title with a categorized patch-note body
-for substantial changes. Small, self-explanatory commits can keep only the
-title. Describe the resulting behavior and why the change matters.
+Use a short Conventional Commit title followed by a detailed, professional
+patch-note body for substantial changes. Use Markdown `##` headings and
+specific bullets in the format used by Staff commit `d35631c2`. Describe
+observable behavior, triggers, compatibility and release impact. Small,
+self-explanatory commits can keep only the title.
 
 Include only applicable sections:
 
 | Section | Content |
 | --- | --- |
+| New | Major user-visible capabilities |
 | Added | New features and their purpose |
 | Changed | Changes to existing behavior or presentation |
 | Updated | Dependency/configuration versions and compatibility |
@@ -28,25 +31,25 @@ For example, a product commit from the consumer security release could read:
 ```text
 feat(mobile): add secure password flow and fluid navigation
 
-Added
+## Added
 - Show unread notification counts and add Security settings.
 
-Changed
+## Changed
 - Glide one active navigation pill between existing tab positions.
 - Label Reports KPIs as fetched data for the selected period/filters.
 
-Updated
+## Updated
 - Align five Expo 57 patch dependencies with the installed SDK.
 
-Security
+## Security
 - Verify the current password before setting its replacement.
 - Keep sensitive fields in memory; enforce verification limits server-side.
 
-Validation
+## Validation
 - 456 tests, typecheck, Doctor 21/21, and production exports pass.
 - Exact-release device/private-password acceptance remains unverified.
 
-Migration
+## Migration
 - Deploy the compatible Staff API before Mobile; no database DDL.
 
 Refs: #9
