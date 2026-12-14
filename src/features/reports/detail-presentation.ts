@@ -29,6 +29,16 @@ export function consumerClosureNote(note: string): { title: string; description:
   };
 }
 
+/** Routine status copy is a description; a substantive published note is an alert. */
+export function consumerClosureAlert(note: string | null | undefined) {
+  const text = note?.trim();
+  if (!text) return null;
+  const normalized = text.toLowerCase().replace(/[.!\s]+$/g, "");
+  if (normalized === "your report has been closed" || normalized === "this report is closed") return null;
+  if (/^consumer no response\s*:\s*$/i.test(text)) return null;
+  return consumerClosureNote(text);
+}
+
 export function reportDetailScope(input: {
   principalId: string | null;
   sessionId: string | null;

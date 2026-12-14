@@ -13,7 +13,7 @@ import {
   type ConsumerServiceMemoUpdate,
 } from "./data";
 import {
-  consumerClosureNote,
+  consumerClosureAlert,
   memoUpdatesByHistoryId,
   reportTimelineDescription,
   reportTimelineRows,
@@ -33,7 +33,9 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
       <View style={{ position: "absolute", right: 4, top: 4, zIndex: 1 }}>
         <Button variant="ghost" size="icon" accessibilityLabel="What the statuses mean" onPress={onStatusInfo}><Info size={20} color={primary} /></Button>
       </View>
-      {rows.map((row, index) => (
+      {rows.map((row, index) => {
+        const closureAlert = row.status === "closed" ? consumerClosureAlert(row.note) : null;
+        return (
         <View key={`${row.id}:${index}`} className="flex-row gap-3">
           <View className="items-center w-4">
             <View
@@ -60,15 +62,15 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
                 {formatReportDate(row.changedAt)}
               </Text>
             ) : null}
-            {row.note && row.status === "closed" ? (
+            {closureAlert ? (
               <Alert variant="info" className="mt-3">
                 <Alert.Indicator iconProps={{ size: 14 }} />
                 <Alert.Content>
                   <Alert.Title className="text-xs font-semibold">
-                    {consumerClosureNote(row.note).title}
+                    {closureAlert.title}
                   </Alert.Title>
                   <Alert.Description className="text-xs">
-                    {consumerClosureNote(row.note).description}
+                    {closureAlert.description}
                   </Alert.Description>
                 </Alert.Content>
               </Alert>
@@ -85,7 +87,7 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
             {(updates[row.id] ?? []).map(update => <TimelineAlert key={update.id} title="Service Memo update" body={update.body} timestamp={formatReportDate(update.publishedAt)} onPress={() => onUpdate(update)} />)}
           </View>
         </View>
-      ))}
+      ); })}
       {!report.history.length ? (
         <Text size="xs" muted className="mt-3">
           Earlier status history is not available.
