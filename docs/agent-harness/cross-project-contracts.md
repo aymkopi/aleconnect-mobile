@@ -1,5 +1,11 @@
 # ALEConnect cross-project contracts
 
+## Report rejection and completed-work matching (draft 2026-12-14)
+
+- Staff explicitly publishes consumer-facing rejection explanations with their exact history event. Historical unmarked free text remains private; recognized legacy preset labels remain readable. Mobile shows available published explanations at the corresponding Rejected step and handles absent reasons without implying that one exists.
+- Duplicate, active-incident and already-addressed choices require staff to review a Service Memo instead of rejecting the report. An exact memo-number lookup supplements bounded automatic suggestions. Confirmed active matches follow the existing append workflow; confirmed resolved or closed matches close the report and preserve a historical membership and a consumer-safe snapshot of the memo status and any published resolution detail. Revisions, authorization and mutation replay are checked by Staff.
+- Release the compatible Staff API before Mobile. No production schema migration, deployment, or native acceptance is established by this draft.
+
 <!-- outage-reporting-contract:start -->
 ## Simpler outage reporting (Staff/API deployed 2026-10-28; Mobile source pushed)
 
