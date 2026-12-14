@@ -96,6 +96,6 @@ Remaining: Staff SQL/transaction tests use mocks, so a disposable database rehea
 
 The activity-card-spacing-preview changes are integrated with the dispatch lifecycle work: status help remains at the top of the report stepper, the PanelUI image viewer is retained, and the compact consumer closure and active-incident alerts coexist. The closed report fixture shows both alerts for review. Active linkage is only shown when the API explicitly supplies it; legacy responses remain neutral.
 
-The companion Staff projection remains in the separate `aleconnect/.cache/luke-consumer-stepper` worktree and is not included in this Mobile merge. Reconcile it with Staff lifecycle changes, rehearse its database behavior, and deploy and verify the Staff API before releasing a Mobile client that depends on those fields. Native and accessibility acceptance remain separate.
+The companion Staff projection is reconciled locally on the Staff dispatch lifecycle branch and has a disposable MySQL projection and replay check. Deploy and verify the Staff API before releasing a Mobile client that depends on those fields. Native and accessibility acceptance remain separate.
 
 Integration checks: 81 focused tests, TypeScript, scoped lint and harness validation passed. The full suite passed 697 of 698; the remaining shallow-clone test failed because the sandbox denied Git's local clone, and all 43 harness tests passed when rerun with the required access. The combined revision has not received a fresh rendered browser or native-device check.

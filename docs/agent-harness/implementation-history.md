@@ -1265,3 +1265,10 @@ Remaining: Staff SQL/transaction tests use mocks, so a disposable database rehea
 - Verification: focused report, card, advisory and image-viewer tests, TypeScript and scoped lint passed before integration; final checks are recorded in the task handoff.
 - Remaining risks: the Staff projection is in a separate unmerged worktree; native and accessibility acceptance are pending.
 - Next: reconcile and rehearse the Staff projection before any dependent release.
+
+## Staff projection reconciliation (2026-12-14)
+
+- Scope: align the shared report-detail contract with the Staff lifecycle branch and retain old-server null and omitted-field handling.
+- Verification: Staff projection, rollback and idempotent replay passed on disposable MySQL; existing Mobile reader checks cover explicit, absent and null fields.
+- Remaining risks: the new Staff API is not deployed and native acceptance remains open.
+- Next: verify Staff deployment before distributing the dependent Mobile client.
