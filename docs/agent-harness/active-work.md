@@ -1,5 +1,7 @@
 # Active work
 
+- [Report timeline alert refinement](tasks/report-timeline-alerts.md): Mobile-only closure alert fix and requested minor release in progress; preserve existing report, device, and signing state.
+
 - [Ticket closure and offline reporting](tasks/ticket-closure-offline.md): closure rollout recorded; Mobile1.9.1-alpha.1/code83 fixes native0% map startup. Xiaomi download/Ready/restart/app-offline rendering and zoom pass; exact APK installed/saved, source8477e1e pushed with [skip ci].681 tests/native guards pass, prior data/APKs/network settings preserved. iOS remains pending; billing excluded.
 - [Centered child-screen header](tasks/child-app-header.md): measured balanced action space keeps child titles centered; same header reused in Lineman. Reviewed source/browser checks pass; native acceptance remains separate.
 

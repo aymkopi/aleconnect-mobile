@@ -20,6 +20,8 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
   const status =
     state === "unknown"
       ? null
+      : state === "closed-default" || state === "closed-linked"
+        ? "closed"
       : (parseConsumerTicketStatus(state) ?? base.status);
   const reached =
     status === "rejected"
@@ -45,9 +47,9 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
             ).uri,
           ],
     imageUrlsExpiresAt: null,
-    linkedToActiveIncident: status === "verified" || (id === "fixture-4" && status === "closed"),
+    linkedToActiveIncident: status === "verified" || (state === "closed-linked" && status === "closed"),
     consumerMessage:
-      status === "verified" || (id === "fixture-4" && status === "closed")
+      status === "verified" || (state === "closed-linked" && status === "closed")
         ? "Similar reports in your area are linked to one active incident. ALECO will post updates as work progresses."
         : null,
     actionDesired: "Restore power as soon as possible",
@@ -66,6 +68,8 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
       note:
         toStatus === "rejected"
           ? "The selected account does not match the service location. Please confirm your account and location before creating another report."
+          : state === "closed-default" && toStatus === "closed"
+            ? "Your report has been closed."
           : id === "fixture-4" && toStatus === "closed"
             ? "Consumer no response: No answer to calls."
           : null,

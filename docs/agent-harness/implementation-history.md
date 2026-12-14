@@ -1,5 +1,12 @@
 # Implementation history
 
+## Report timeline alert refinement (2026-12-14)
+
+- Scope: show routine closed status copy as the stepper description, while preserving alerts for meaningful closure reasons, rejection reasons, active incident links, and published Service Memo updates. The ordinary no-response fixture no longer implies an active incident; an explicit combined fixture remains available. No API contract or stored data changes.
+- Verification: 700 tests pass with one absent-sibling contract check skipped; the separate authoritative sibling harness check, TypeScript, scoped lint, and rendered closure and incident fixtures pass. Graphify was refreshed outside the source commit.
+- Remaining risks: production release and physical-device acceptance remain unverified.
+- Next: complete verification and publish the requested minor Mobile alpha release.
+
 ## Release preparation and version format (2026-12-14)
 
 - Scope: use unnumbered alpha versions, retain numbered tag history, preserve detailed categorized release notes, and document the commit format in the agent harness.

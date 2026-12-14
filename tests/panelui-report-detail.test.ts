@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   consumerClosureNote,
+  consumerClosureAlert,
   memoUpdatesByHistoryId,
   reportTimelineDescription,
   reportDetailScope,
@@ -29,6 +30,18 @@ test("closure explanation keeps the recorded reason and offers a next step", () 
   assert.match(consumerClosureNote("Consumer no response: Gate locked. Called twice!").description, /Gate locked\. Called twice!/);
   assert.deepEqual(consumerClosureNote("Closed after follow-up"), { title: "Closure notes", description: "Closed after follow-up" });
   assert.equal(consumerClosureNote("Consumer no response: ").description, "Consumer no response: ");
+});
+
+test("routine closed status is plain text while meaningful closure reasons are alerts", () => {
+  for (const note of [null, undefined, "", "   ", "Your report has been closed.", "  YOUR REPORT HAS BEEN CLOSED  ", "This report is closed.", "Consumer no response: "]) {
+    assert.equal(consumerClosureAlert(note), null);
+  }
+  assert.equal(consumerClosureAlert(" Consumer no response: No answer to calls. ")?.title, "Consumer no response");
+  assert.deepEqual(consumerClosureAlert("Closed after follow-up"), { title: "Closure notes", description: "Closed after follow-up" });
+  const rows = reportTimelineRows({ status: "closed", history: [] });
+  assert.equal(consumerClosureAlert(rows[0].note), null);
+  assert.equal(reportTimelineDescription(rows[0]), "This report is closed.");
+  assert.equal(reportTimelineDescription({ status: "closed", current: true, note: "Your report has been closed." }), "Your report has been closed.");
 });
 
 test("missing history shows only the confirmed current status without inventing its timestamp", () => {
