@@ -14,11 +14,13 @@ import { useRouter } from "expo-router";
 import { Megaphone, Search } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { GuideStep } from "@/context/app-guide-context";
-import { FlatList, View } from "react-native";
+import { FlatList, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { matchesUpdate, updateRoute } from "./presentation";
 import { PublisherCard } from "./publisher-card";
 import { useUpdateFeed } from "./use-update-feed";
+const CARD_GAP = 12;
+
 export default function AdvisoriesScreen() {
   const insets = useSafeAreaInsets(),
     router = useRouter(),
@@ -33,6 +35,9 @@ export default function AdvisoriesScreen() {
     () => feed.fixtures ? undefined : feed.reload(true),
     !feed.fixtures && feed.busy,
   );
+  const { width, fontScale } = useWindowDimensions();
+  const scrollTabs = fontScale > 1.15;
+  const compactTabs = width < 360 && !scrollTabs;
   const [query, setQuery] = useState(""),
     [tab, setTab] = useState("all");
   const items = feed.items.filter((item) => matchesUpdate(item, query, tab));
@@ -55,7 +60,7 @@ export default function AdvisoriesScreen() {
             onPress={() => router.push(updateRoute(item))}
           />
         )}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: CARD_GAP }} />}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 8,
@@ -64,7 +69,7 @@ export default function AdvisoriesScreen() {
         refreshing={refreshing}
         onRefresh={refresh}
         ListHeaderComponent={
-          <View className="gap-3 pb-2">
+          <View className="gap-3" style={{ paddingBottom: stories.length ? CARD_GAP : 8 }}>
             <PreviewLabel />
             <MainPageHeader title="Advisories" />
             <GuideStep chapter="advisories" target="search" onActivate={() => scrollRef.current?.scrollToOffset({ offset: 0, animated: false })}>
@@ -83,7 +88,7 @@ export default function AdvisoriesScreen() {
               variant="pill"
               size="sm"
             >
-              <Tabs.List className="gap-1 min-h-12 items-center">
+              <Tabs.List scrollable={scrollTabs} className="gap-1 min-h-12 items-center">
                 {[
                   ["all", "All"],
                   ["advisories", "Advisories"],
@@ -92,7 +97,7 @@ export default function AdvisoriesScreen() {
                   <Tabs.Trigger
                     key={value}
                     value={value}
-                    className="min-h-8 py-1 px-3"
+                    className={compactTabs ? "min-h-8 py-1 px-1" : "min-h-8 py-1 px-3"}
                   >
                     {label}
                   </Tabs.Trigger>
@@ -134,7 +139,7 @@ export default function AdvisoriesScreen() {
                 onAction={refresh}
               />
             ) : null}
-            <GuideStep chapter="advisories" target="feed"
+            <GuideStep chapter="advisories" target="feed" style={{ gap: CARD_GAP }}
               title={featured ? undefined : feed.error && !hasData ? "Reconnect for updates" : "Updates appear here"}
               description={featured ? undefined : feed.error && !hasData ? "The feed could not load. Close the guide and choose Try again to reconnect. Public notices remain available to guests." : "Published notices and posts will appear here. Open an available card for schedules, affected areas and the full message."}
               onLayout={(event) => { feedOffset.current = event.nativeEvent.layout.y; }} onActivate={() => scrollRef.current?.scrollToOffset({ offset: feedOffset.current, animated: false })}>
@@ -142,7 +147,6 @@ export default function AdvisoriesScreen() {
               <>
                 <PublisherCard
                   item={featured}
-                  featured
                   onPress={() => router.push(updateRoute(featured))}
                 />
                 {stories.length ? (

@@ -45,8 +45,9 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
             ).uri,
           ],
     imageUrlsExpiresAt: null,
+    linkedToActiveIncident: status === "verified" || (id === "fixture-4" && status === "closed"),
     consumerMessage:
-      status === "verified"
+      status === "verified" || (id === "fixture-4" && status === "closed")
         ? "Similar reports in your area are linked to one active incident. ALECO will post updates as work progresses."
         : null,
     actionDesired: "Restore power as soon as possible",
@@ -66,7 +67,7 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
         toStatus === "rejected"
           ? "The selected account does not match the service location. Please confirm your account and location before creating another report."
           : id === "fixture-4" && toStatus === "closed"
-            ? "Consumer no response: No answer to calls. The crew attempted to contact the consumer before closing the report."
+            ? "Consumer no response: No answer to calls."
           : null,
     })),
     publicUpdates: [],
@@ -75,6 +76,7 @@ export function reportDetailFixture(id: string, state?: string): ReportDetail {
         ? [
             {
               id: "fixture-service-update",
+              appliesToReportAtPublication: true,
               type: "operational_note",
               body: "ALECO is assessing the affected line. Updates will appear here as field work progresses.",
               publishedAt: "2026-10-07T02:20:00Z",

@@ -7,8 +7,8 @@ Implementation tracker (2026-10-16):
 - [x] Wire Staff deployment and both Android workflows to the tested allocator and publisher.
 - [x] Run local workflow/harness/regression checks and record remaining native/live acceptance.
 
-All products remain alpha releases. Staff and Lineman start at `1.0.0-alpha.1`;
-Mobile retains its published alpha history. CI/review run numbers never determine
+All products remain alpha releases with an unnumbered `-alpha` suffix.
+Historical numbered alpha releases remain valid. CI/review run numbers never determine
 product versions. Existing release assets, native identities, signers, queues and
 unrelated local edits are preserved. The versioning implementation does not change API contracts or automatically run
 database migrations. The authorized release acceptance is recorded below.
@@ -16,7 +16,7 @@ database migrations. The authorized release acceptance is recorded below.
 ## Policy
 
 Each repository has an independent release stream. Version allocation uses the
-highest published `vMAJOR.MINOR.PATCH-alpha.N` GitHub release, never a workflow
+highest published `vMAJOR.MINOR.PATCH-alpha` or historical `vMAJOR.MINOR.PATCH-alpha.N` GitHub release, never a workflow
 run number, review run, timestamp or commit count. Historic reserve/date/preview
 tags are retained and excluded from this alpha stream. Mobile continues from
 `1.0.0-alpha.10` rather than resetting existing tags.
@@ -25,17 +25,16 @@ The highest-impact Conventional Commit since the last published alpha wins:
 
 | Change | Example commit | After `1.2.3-alpha.4` |
 | --- | --- | --- |
-| Compatible fix/performance fix/revert | `fix(reports): correct count` | `1.2.4-alpha.1` |
-| Compatible feature | `feat(accounts): add search` | `1.3.0-alpha.1` |
-| Breaking contract | `feat(api)!: remove legacy field` or a `BREAKING CHANGE:` footer | `2.0.0-alpha.1` |
-| Another alpha for the same target | manual `bump=alpha` | `1.2.3-alpha.5` |
+| Compatible fix/performance fix/revert | `fix(reports): correct count` | `1.2.4-alpha` |
+| Compatible feature | `feat(accounts): add search` | `1.3.0-alpha` |
+| Breaking contract | `feat(api)!: remove legacy field` or a `BREAKING CHANGE:` footer | `2.0.0-alpha` |
 
-Every new core starts at alpha.1. `auto` is the default on application changes.
+Every release advances the core and uses `-alpha`. `auto` is the default on application changes.
 Legacy/unclassified app commits fall back to patch, so authors must use
 Conventional Commits (including squash/merge messages) or select a manual impact
 when a change adds functionality or breaks compatibility. A manual impact is an
 explicit override. The first alpha for a repository always initializes at
-`1.0.0-alpha.1`. This workflow never promotes to beta/rc/stable automatically.
+`1.0.0-alpha`. This workflow never promotes to beta/rc/stable automatically.
 
 Documentation/changelog/harness-only pushes do not publish. All other changed
 paths retain the existing conservative application-check gate. Release notes
@@ -117,7 +116,7 @@ Release** (Mobile/Lineman), then choose `auto`, `patch`, `minor`, `major` or
 ```sh
 gh workflow run cloudflare-deploy.yml --repo aymkopi/Aleconnect --ref main -f bump=minor
 gh workflow run android-alpha-release.yml --repo aymkopi/aleconnect-mobile --ref master -f bump=patch
-gh workflow run android-alpha-release.yml --repo aymkopi/aleconnect-lineman --ref main -f bump=alpha
+gh workflow run android-alpha-release.yml --repo aymkopi/aleconnect-lineman --ref main -f bump=patch
 ```
 
 These commands deploy/publish and require release authorization. PR validation

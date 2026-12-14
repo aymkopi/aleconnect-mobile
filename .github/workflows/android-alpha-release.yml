@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: Release impact (auto reads Conventional Commits; alpha keeps the target core)
+        description: Release impact (auto reads Conventional Commits)
         type: choice
         default: auto
-        options: [auto, patch, minor, major, alpha]
+        options: [auto, patch, minor, major]
 
 permissions:
   contents: read

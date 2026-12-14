@@ -5,8 +5,9 @@ import { ReportStatusBadge } from "./report-status-badge";
 export function ReportCard({ report, onPress }: { report: Report; onPress: () => void }) {
   const unread = !!report.unreadNotificationIds?.length;
   const date = reportCardDate(report);
-  return <ActivityCard reference={report.ticketNumber || "Reference pending"}
-    title={report.typeTitle || report.title} metadata={date.label + ": " + formatManilaDateTime(date.date)}
-    badge={<ReportStatusBadge status={report.status} />} unread={unread} onPress={onPress}
-    accessibilityLabel={[report.ticketNumber, report.typeTitle, consumerTicketStatusLabel(report.status), date.label, formatManilaDateTime(date.date), unread ? "unread report update" : ""].filter(Boolean).join(", ")} />;
+  return <ActivityCard reference={report.ticketNumber?.trim() || "Reference pending"}
+    title={report.typeTitle?.trim() || report.title} metadata={date.label + ": " + formatManilaDateTime(date.date)}
+    footer={report.displayAddress?.trim() || report.categoryTitle?.trim()}
+    badge={<ReportStatusBadge status={report.status} />}
+    badgeLabel={consumerTicketStatusLabel(report.status)} unread={unread} onPress={onPress} />;
 }

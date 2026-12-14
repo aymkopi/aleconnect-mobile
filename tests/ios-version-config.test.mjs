@@ -37,6 +37,18 @@ test('standalone iOS builds require explicit alpha and build inputs without a re
  assert.equal(JSON.parse(readFileSync(join(f.cwd,'app.json'),'utf8')).expo.ios.buildNumber,'72');
 });
 
+test('iOS uses the unnumbered alpha version allocated for Android',t=>{
+ const f=fixture(t);
+ f.metadata.version='1.4.0-alpha';
+ f.env.RELEASE_VERSION=f.metadata.version;
+ writeFileSync(join(f.cwd,'release/build-metadata.json'),JSON.stringify(f.metadata));
+ releases.prepareIosReleaseConfig(f);
+ const app=JSON.parse(readFileSync(join(f.cwd,'app.json'),'utf8')).expo;
+ assert.equal(app.version,'1.4.0');
+ assert.equal(app.extra.releaseVersion,'1.4.0-alpha');
+ assert.equal(app.ios.buildNumber,'72');
+});
+
 test('invalid native release inputs fail before changing app configuration',t=>{
  for(const patch of [{RELEASE_VERSION:''},{RELEASE_VERSION:'1.3.1'},{RELEASE_VERSION:'1.3.1-alpha.01'},
   {RELEASE_BUILD_NUMBER:'0'},{RELEASE_BUILD_NUMBER:'072'},{RELEASE_BUILD_NUMBER:'2100000001'},{RELEASE_BUILD_NUMBER:''},{GITHUB_SHA:'wrong'}]) {

@@ -12,7 +12,7 @@ test("release job is gated by reusable CI, default branch, app changes and fixtu
  assert.match(workflow,/contents: write/);assert.match(workflow,/verify-android-release.py/);
  const publisher=await readFile(new URL("../scripts/release-version.mjs",import.meta.url),"utf8");
  assert.match(publisher,/--draft/);assert.match(publisher,/--draft=false/);assert.doesNotMatch(publisher,/--clobber/);
- assert.match(workflow,/options: \[auto, patch, minor, major, alpha\]/);assert.doesNotMatch(workflow,/GITHUB_RUN_NUMBER/);
+ assert.match(workflow,/options: \[auto, patch, minor, major\]/);assert.doesNotMatch(workflow,/GITHUB_RUN_NUMBER/);
  assert.match(workflow,/java-version: '21'/);assert.match(workflow,/node-version-file: .node-version/);
 });
 

@@ -5,9 +5,18 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {basename, join} from 'node:path';
 import test from 'node:test';
-import {classifyCommits, nextRelease, prepareRelease, publishRelease} from '../scripts/release-version.mjs';
+import {classifyCommits, compareVersions, nextRelease, prepareRelease, publishRelease, releaseNotes} from '../scripts/release-version.mjs';
 
 const source = 'a'.repeat(40);
+test('release notes retain categorized details and escape markup', () => {
+  const notes = releaseNotes({version: '1.1.0-alpha', sourceCommit: source, bump: 'minor', versionCode: 65}, [
+    'feat: improve reports\n\n## Added\n- Show report progress\n\n## Security\n- Protect <private> data',
+    'fix: retain drafts',
+  ]);
+  assert.match(notes, /### Added[\s\S]*Show report progress/);
+  assert.match(notes, /### Security[\s\S]*Protect &lt;private&gt; data/);
+  assert.match(notes, /### Fixed[\s\S]*fix: retain drafts/);
+});
 const previous = 'b'.repeat(40);
 const config = {name: 'aleconnect-mobile', branch: 'master', android: {package: 'com.kapecakes.aleconnectmobile', minimumVersionCode: 64, certificateSha256: 'f'.repeat(64)}};
 
@@ -24,14 +33,18 @@ test('Conventional Commits use the highest impact across the entire release', ()
   assert.equal(classifyCommits(['docs: update guide', 'chore(ci): review']), null);
 });
 
-test('alpha cores follow impact and alpha retries advance by one independently of CI', () => {
-  assert.deepEqual(nextRelease({}), {version: '1.0.0-alpha.1', bump: 'initial'});
+test('alpha cores advance by impact while recognizing numbered history', () => {
+  assert.deepEqual(nextRelease({}), {version: '1.0.0-alpha', bump: 'initial'});
   const current = {version: '1.0.0-alpha.10'};
-  assert.equal(nextRelease({current, messages: ['fix: align icon']}).version, '1.0.1-alpha.1');
-  assert.equal(nextRelease({current, messages: ['feat: add search']}).version, '1.1.0-alpha.1');
-  assert.equal(nextRelease({current, messages: ['fix!: remove old API']}).version, '2.0.0-alpha.1');
-  assert.equal(nextRelease({current, bump: 'alpha'}).version, '1.0.0-alpha.11');
-  assert.equal(nextRelease({current, bump: 'minor', messages: ['fix: badge']}).version, '1.1.0-alpha.1');
+  assert.equal(nextRelease({current, messages: ['fix: align icon']}).version, '1.0.1-alpha');
+  assert.equal(nextRelease({current, messages: ['feat: add search']}).version, '1.1.0-alpha');
+  assert.equal(nextRelease({current, messages: ['fix!: remove old API']}).version, '2.0.0-alpha');
+  assert.equal(nextRelease({current, bump: 'alpha'}).version, '1.0.1-alpha');
+  assert.equal(nextRelease({current: {version: '1.0.0-alpha'}, bump: 'patch'}).version, '1.0.1-alpha');
+  assert.equal(nextRelease({current, bump: 'minor', messages: ['fix: badge']}).version, '1.1.0-alpha');
+  assert.ok(compareVersions('1.0.0-alpha', '1.0.0-alpha.1') < 0);
+  assert.ok(compareVersions('1.0.0-alpha.10', '1.0.0-alpha.2') > 0);
+  assert.ok(compareVersions('1.0.1-alpha', '1.0.0-alpha.10') > 0);
   assert.equal(nextRelease({current, messages: ['Update existing app behavior']}).bump, 'patch');
   for (const bump of ['stable', 'beta', 'patch;exit', '']) assert.throws(() => nextRelease({current, bump}));
   for (const version of ['1.0.0', '1.0.0-alpha.01', '1.0.0-alpha.0', 'v1.0.0-alpha.2', '9007199254740992.0.0-alpha.1']) {
@@ -74,7 +87,7 @@ function fixture(t, options = {}) {
 test('prepare uses published metadata, keeps providers and updates all version manifests', t => {
   const f = fixture(t);
   const result = prepareRelease(f);
-  assert.equal(result.version, '1.1.0-alpha.1');
+  assert.equal(result.version, '1.1.0-alpha');
   assert.equal(result.versionCode, 65);
   assert.equal(result.sourceCommit, source);
   const app = JSON.parse(readFileSync(join(f.cwd, 'app.json')));
@@ -147,7 +160,7 @@ test('network failures, unresolved drafts, invalid metadata and wrong branches f
 test('failed builds consume no version and both native and Staff can bootstrap', t => {
   const f = fixture(t, {releases: [{tag_name: 'reserve/sms-support-2026-10-02', draft: false}]});
   const first = prepareRelease(f);
-  assert.equal(first.version, '1.0.0-alpha.1');
+  assert.equal(first.version, '1.0.0-alpha');
   assert.equal(first.versionCode, 65);
   // A rerun starts from a fresh checkout, as GitHub Actions does.
   const retry = fixture(t, {releases: []});

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  consumerClosureNote,
+  memoUpdatesByHistoryId,
+  reportTimelineDescription,
   reportDetailScope,
   reportTimelineRows,
   reportRejectionReason,
@@ -17,6 +20,16 @@ const report = {
   createdAt: "2026-10-07T00:00:00Z",
   history: [],
 };
+
+test("closure explanation keeps the recorded reason and offers a next step", () => {
+  const result = consumerClosureNote("Consumer no response: No answer to calls");
+  assert.equal(result.title, "Consumer no response");
+  assert.match(result.description, /No answer to calls\./);
+  assert.match(result.description, /contact ALECO or submit a new report/);
+  assert.match(consumerClosureNote("Consumer no response: Gate locked. Called twice!").description, /Gate locked\. Called twice!/);
+  assert.deepEqual(consumerClosureNote("Closed after follow-up"), { title: "Closure notes", description: "Closed after follow-up" });
+  assert.equal(consumerClosureNote("Consumer no response: ").description, "Consumer no response: ");
+});
 
 test("missing history shows only the confirmed current status without inventing its timestamp", () => {
   const rows = reportTimelineRows(report);
@@ -188,13 +201,44 @@ test("evidence indices and URIs cannot expose storage object keys or an invalid 
     "file:///photo.webp",
     "content://photo/1",
     "blob:https://preview/photo",
+    "/assets/?unstable_path=.%2Fassets%2Faleconnect%2Freport.png",
   ])
     assert.equal(isViewableEvidenceUri(uri), true);
   for (const uri of [
     "",
     "ticket-evidence/private/object.webp",
+    "/assets/?unstable_path=.%2Fassets%2F..%2Fprivate.png",
     "javascript:alert(1)",
     "https://",
   ])
     assert.equal(isViewableEvidenceUri(uri), false);
+});
+
+
+test("memo updates stay in their actual repeated status interval and deduplicate by id", () => {
+  const history = [
+    { id: "v1", fromStatus: "under_review" as const, toStatus: "verified" as const, changedAt: "2026-10-07T01:00:00Z", note: null },
+    { id: "d1", fromStatus: "verified" as const, toStatus: "dispatched" as const, changedAt: "2026-10-07T02:00:00Z", note: null },
+    { id: "v2", fromStatus: "dispatched" as const, toStatus: "verified" as const, changedAt: "2026-10-07T03:00:00Z", note: null },
+  ];
+  const update = (id: string, publishedAt: string) => ({ id, appliesToReportAtPublication: true, type: "additional_detail" as const, body: id, publishedAt, operationalPhase: null, estimateStartAt: null, estimateEndAt: null, estimateUnavailableReason: null, nextUpdateDueAt: null, classification: null });
+  const input = { status: "verified" as const, history, consumerUpdates: [update("later", "2026-10-07T03:30:00Z"), update("first", "2026-10-07T01:30:00Z"), update("later", "2026-10-07T03:30:00Z"), update("tie", "2026-10-07T02:00:00Z"), update("early", "2026-10-07T00:30:00Z")] };
+  const placed = memoUpdatesByHistoryId(input);
+  assert.deepEqual(Object.keys(placed), ["v2", "v1"]);
+  assert.deepEqual(placed.v1.map(item => item.id), ["first"]);
+  assert.deepEqual(placed.v2.map(item => item.id), ["later"]);
+  assert.deepEqual(memoUpdatesByHistoryId({ ...input, history: history.map((h, i) => i === 1 ? { ...h, changedAt: "invalid" } : h) }), {});
+  assert.deepEqual(memoUpdatesByHistoryId({ ...input, history: history.map((h, i) => i === 1 ? { ...h, fromStatus: "resolved" as const } : h) }), {});
+  assert.equal(memoUpdatesByHistoryId({ ...input, status: "closed" }).v2, undefined);
+  assert.deepEqual(memoUpdatesByHistoryId({ ...input, consumerUpdates: [update("unlinked", "2026-10-07T01:30:00Z")].map(item => ({ ...item, appliesToReportAtPublication: false })) }), {});
+  assert.deepEqual(memoUpdatesByHistoryId({ ...input, consumerUpdates: [update("legacy", "2026-10-07T01:30:00Z")].map(item => ({ ...item, appliesToReportAtPublication: undefined })) }), {});
+});
+
+
+test("reached steps retain their descriptions after the current status advances", () => {
+  const history = [{ id: "v", fromStatus: "under_review" as const, toStatus: "verified" as const, changedAt: "2026-10-07T01:00:00Z", note: null }];
+  const rows = reportTimelineRows({ status: "dispatched", history });
+  assert.equal(rows[0].current, false);
+  assert.equal(reportTimelineDescription(rows[0]), "ALECO has validated the concern for action.");
+  assert.equal(reportTimelineDescription(rows[1]), "A field crew has been assigned to your concern.");
 });

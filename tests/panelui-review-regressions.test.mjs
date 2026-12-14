@@ -89,6 +89,7 @@ async function load(file, mocks) {
     if (id === "@/lib/cn") return { cn: (...classes) => classes.filter(Boolean).join(" ") };
     if (id === "@/lib/date") return dateHelpers;
     if (id === "@/components/panelui/kpi") return { Kpi: Object.assign(() => null, { Group: "KpiGroup", Stat: "KpiStat", Value: "Text", Title: "Text" }) };
+    if (id === "react-native") return { useWindowDimensions: () => ({ width: 393, height: 852, fontScale: 1 }), ...mocks[id] };
     if (id === "expo-router/react-navigation") return { useIsFocused: () => true, ...mocks[id] };
     if (id === "expo-router")
       return { useLocalSearchParams: () => ({}), useFocusEffect: () => {}, ...mocks[id] };
@@ -283,6 +284,7 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
       useVisualPreview: () => ({ fixtures: false }),
     },
     "@/hooks/use-scoped-read": { useScopedRead: () => ({ data: { items, isStale }, error: readError }) },
+    "@/features/advisories/publisher-card": { PublisherCard: "PublisherCard" },
     "@/components/panelui/carousel": {
       Carousel: Object.assign(() => null, {
         Content: "CarouselContent",
@@ -320,17 +322,31 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
   ];
   const content = () =>
     nodes(scroll()).find(n => n.type === "CarouselContent");
-  assert.equal(content().props.style.height, 112, "every slide follows the compact advisory reference height");
+  const measure = (index, height) => nodes(content()).filter(n => n.type === "PublisherCard")[index]
+    .props.onContentHeight(Math.ceil(height));
+  assert.equal(content().props.style.height, 112, "use the placeholder before measurement");
+  measure(0, 104);
+  assert.equal(content().props.style.height, 112, "wait for the remaining slide");
+  measure(1, 84);
+  assert.equal(content().props.style.height, 104, "short cards do not extend the tallest card's track");
+  assert.ok(nodes(content()).filter(n => n.type === "PublisherCard").every(n => n.props.height === 104));
   fontScale = 1.5;
-  assert.equal(content().props.style.height, 112, "carousel retains its fixed advisory height");
+  measure(0, 151.25);
+  measure(1, 128);
+  const largeCardHeight = content().props.style.height;
+  assert.equal(largeCardHeight, 152, "remeasure and make room for larger text");
   isStale = true;
   assert.ok(nodes(scroll()).some(n => n.props?.children === "Saved"));
   readError = new Error("Offline");
   assert.ok(nodes(scroll()).some(n => n.props?.children === "Refresh failed"));
   assert.ok(nodes(scroll()).some(n => n.props?.accessibilityLabel === "Retry loading ALECO updates"));
-  assert.equal(content().props.style.height, 112, "offline notices use the heading rather than consuming card space");
+  assert.equal(content().props.style.height, largeCardHeight, "offline notices use the heading rather than consuming card space");
+  items = [items[1]];
+  assert.equal(content().props.style.height, 128, "removing the tallest card shrinks the shared track");
   items = [{ kind: "advisory", id: "c" }];
-  assert.equal(content().props.style.height, 112, "removing cards preserves the shared height");
+  assert.equal(content().props.style.height, 156, "new content uses the scaled placeholder until measured");
+  measure(0, 144);
+  assert.equal(content().props.style.height, 144);
 });
 
 test("Reports fixtures render without unsupported Hermes Array.toSorted", async () => {
