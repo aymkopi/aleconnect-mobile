@@ -1,5 +1,12 @@
 # Implementation history
 
+## Report rejection release (2026-12-14)
+
+- Scope: publish the consumer rejection timeline and completed-work explanation in Mobile 1.12.0-alpha after Staff 2.2.0-alpha deployment.
+- Verification: 702 tests and release workflow pass; Android code 88 retains its package and signer, and both published APK and unsigned iOS IPA match independent checksum downloads. The APK Desktop copy matches.
+- Remaining risks: authenticated production and physical-device acceptance remain unverified; legacy audit-only explanations are private.
+- Next: preserve release artifacts, generated files and device data; conduct operational acceptance only when requested.
+
 ## Report rejection reasons (2026-12-14)
 
 - Scope: show published rejection explanations at the matching report timeline step; keep a concise fallback when no public reason exists. Paired Staff changes record explicitly consumer-visible explanations and completed-work matches.
