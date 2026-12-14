@@ -5,6 +5,7 @@ import {
   consumerClosureAlert,
   memoUpdatesByHistoryId,
   reportTimelineDescription,
+  reportRejectionAlert,
   reportDetailScope,
   reportTimelineRows,
   reportRejectionReason,
@@ -42,6 +43,15 @@ test("routine closed status is plain text while meaningful closure reasons are a
   assert.equal(consumerClosureAlert(rows[0].note), null);
   assert.equal(reportTimelineDescription(rows[0]), "This report is closed.");
   assert.equal(reportTimelineDescription({ status: "closed", current: true, note: "Your report has been closed." }), "Your report has been closed.");
+});
+
+test("rejection alerts show published current and historical reasons without repeating generic copy", () => {
+  const current = { status: "rejected" as const, current: true, note: "Your report could not be accepted." };
+  assert.equal(reportRejectionAlert(current, "Other — Please update the address."), "Other — Please update the address.");
+  assert.equal(reportRejectionAlert(current, null), null);
+  assert.equal(reportRejectionAlert({ ...current, current: false, note: "Duplicate report" }, "different current reason"), "Duplicate report");
+  assert.equal(reportTimelineDescription({ ...current, current: false, note: "Duplicate report" }), "ALECO could not accept the report.");
+  assert.equal(reportRejectionAlert({ status: "closed", current: true, note: "Other" }, "reason"), null);
 });
 
 test("missing history shows only the confirmed current status without inventing its timestamp", () => {

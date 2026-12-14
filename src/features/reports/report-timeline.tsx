@@ -15,6 +15,7 @@ import {
 import {
   consumerClosureAlert,
   memoUpdatesByHistoryId,
+  reportRejectionAlert,
   reportTimelineDescription,
   reportTimelineRows,
 } from "./detail-presentation";
@@ -25,9 +26,6 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
   const dark = theme === "dark" || theme.endsWith("-dark");
   const rows = reportTimelineRows(report);
   const updates = memoUpdatesByHistoryId(report);
-  const last = report.history.at(-1);
-  const legacyReason = last?.toStatus === "rejected" && last.note !== "Your report could not be accepted." ? last.note : null;
-  const rejectionReason = report.currentRejectionReason ?? legacyReason;
   return (
     <View className="rounded-xl bg-card p-3">
       <View style={{ position: "absolute", right: 4, top: 4, zIndex: 1 }}>
@@ -35,6 +33,7 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
       </View>
       {rows.map((row, index) => {
         const closureAlert = row.status === "closed" ? consumerClosureAlert(row.note) : null;
+        const rejectionReason = reportRejectionAlert(row, report.currentRejectionReason);
         return (
         <View key={`${row.id}:${index}`} className="flex-row gap-3">
           <View className="items-center w-4">
@@ -83,7 +82,7 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
               </Text>
             ) : null}
             {row.current && row.status && report.linkedToActiveIncident === true ? <TimelineAlert title="Linked to an active incident" body={report.consumerMessage ?? "Your report is linked to an incident ALECO is addressing."} /> : null}
-            {row.current && row.status === "rejected" && rejectionReason ? <TimelineAlert title="Reason from ALECO" body={rejectionReason} /> : null}
+            {rejectionReason ? <TimelineAlert title="Reason from ALECO" body={rejectionReason} /> : null}
             {(updates[row.id] ?? []).map(update => <TimelineAlert key={update.id} title="Service Memo update" body={update.body} timestamp={formatReportDate(update.publishedAt)} onPress={() => onUpdate(update)} />)}
           </View>
         </View>

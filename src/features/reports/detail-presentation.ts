@@ -10,7 +10,7 @@ import { parseApiInstant } from "../../utils/manila-time.ts";
 export const reportStatusDescription: Record<ConsumerTicketStatus, string> = {
   under_review: "ALECO is checking the issue and service details you submitted.",
   verified: "ALECO has validated the concern for action.",
-  rejected: "ALECO could not accept the report. Check its published reason.",
+  rejected: "ALECO could not accept the report.",
   dispatched: "A field crew has been assigned to your concern.",
   in_progress: "Work is underway to address your concern.",
   resolved: "ALECO has marked the concern as addressed.",
@@ -103,8 +103,14 @@ export type ReportTimelineRow = {
 };
 
 export function reportTimelineDescription(row: Pick<ReportTimelineRow, "note" | "status" | "current">) {
-  if (row.note && !(row.current && row.status === "rejected")) return row.note;
+  if (row.note && row.status !== "rejected") return row.note;
   return row.status ? reportStatusDescription[row.status] : null;
+}
+
+export function reportRejectionAlert(row: Pick<ReportTimelineRow, "note" | "status" | "current">, currentRejectionReason?: string | null) {
+  if (row.status !== "rejected") return null;
+  const reason = (row.current ? currentRejectionReason?.trim() || row.note?.trim() : row.note?.trim()) || "";
+  return reason && reason !== "Your report could not be accepted." ? reason : null;
 }
 
 export function reportTimelineRows(

@@ -1,5 +1,12 @@
 # Implementation history
 
+## Report rejection reasons (2026-12-14)
+
+- Scope: show published rejection explanations at the matching report timeline step; keep a concise fallback when no public reason exists. Paired Staff changes record explicitly consumer-visible explanations and completed-work matches.
+- Verification: 702 Mobile tests, typecheck, scoped lint and harness pass after generating the worktree-local web map worker; Staff owns the corresponding API and verifies the database workflow separately.
+- Remaining risks: historical unmarked notes remain private; rendered and physical-device acceptance and production release require separate verification.
+- Next: verify the paired Staff-first rollout without altering saved reports or device data.
+
 ## Report timeline alert refinement (2026-12-14)
 
 - Scope: show routine closed status copy as the stepper description, while preserving alerts for meaningful closure reasons, rejection reasons, active incident links, and published Service Memo updates. The ordinary no-response fixture no longer implies an active incident; an explicit combined fixture remains available. No API contract or stored data changes.
