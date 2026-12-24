@@ -6,7 +6,7 @@ async function loadNative(capabilities) {
  const source=await readFile(new URL('../src/services/offline-map-native.ts',import.meta.url),'utf8');
  const mocks={
   '@react-native-community/netinfo':{},'expo-file-system':{},
-  'expo-modules-core':{requireOptionalNativeModule:()=>({capabilities})},
+  'expo':{requireOptionalNativeModule:()=>({capabilities})},
   'react-native':{Platform:{OS:'android'},AppState:{}},
   '@/assets/maps/albay-bright.json':{},'./api':{},
   './offline-maps':{createOfflineMaps:()=>({})},'@/features/maps/map-runtime':{},

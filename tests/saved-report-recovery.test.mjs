@@ -36,7 +36,7 @@ async function queueFixture(data=new Map(),submit=async()=>({ticketId:'ticket',t
   '@/features/accounts/contract':{normalizeConsumerIdentity:v=>v,normalizeLinkedAccounts:v=>v,readConsistentConsumerAccountSnapshot:async({readIdentity})=>{await readIdentity();return{identityUserId:'identity',authorizedServiceAccountIds:['account'],accessRevision:1}}},
   '@/services/report-sync-events':{requestReportRevalidation:()=>{}},'@/services/report-queue-access':access,
   '@/services/reports':{clearReportListCache:async()=>{},createEvidenceUploads:async()=>({draftId:'draft',uploads:[{key:'photo-key',uploadUrl:'https://fixture.invalid/photo'}]}),submitComplaint:async input=>{calls.submitted.push(input);return submit(input)},uploadEvidenceToR2:async()=>{}},
-  '@/utils/async-coordination':coordination,'@/utils/evidence-image-processing':{readEvidencePhoto:async()=>new ArrayBuffer(1),deleteReportEvidence:id=>calls.deleted.push(id)},'@/utils/report-transport':transport,
+  '@/utils/async-coordination':coordination,'@/utils/evidence-image-processing':{readEvidencePhoto:async()=>new ArrayBuffer(1),deleteReportEvidence:id=>calls.deleted.push(id)},'@/utils/report-transport':transport,'@/utils/uuid':{createUuidV4:()=>'00000000-0000-4000-8000-000000000001'},
  });
  const input={...fixtureSavedReport,id:'saved',idempotencyKey:'stable-original-key',userId:'identity',identityUserId:'identity',serviceAccountId:'account',accessRevision:1,evidence:[{id:'photo',uri:'private://photo',size:1}]};
  return{queue,calls,data,input};
@@ -56,7 +56,7 @@ test('discard cannot race an active upload or final submission',async()=>{
  let release;const pause=new Promise(done=>release=done),f=await queueFixture(undefined,async()=>{await pause;return{ticketId:'ticket',ticketNumber:'TK-1'}});await f.queue.enqueueReport(f.input);const pending=f.queue.syncReportQueue('identity');while(!f.calls.submitted.length)await new Promise(done=>setImmediate(done));await assert.rejects(f.queue.removeQueuedReport('saved'));assert.deepEqual(f.calls.deleted,[]);release();await pending;
 });
 test('HTTP retries retain uncertainty when an earlier mutation response was lost or failed',async t=>{
- const api=await load('src/services/api.ts',{'@react-native-async-storage/async-storage':{getItem:async()=>null},'expo-secure-store':{},'react-native':{Platform:{OS:'web'}},'@/constants':{aleconnectApiBaseUrl:'https://fixture.invalid'},'@/utils/rate-limit':rateLimit,'@/utils/http-retry':retry,'@/utils/report-transport':transport});
+ const api=await load('src/services/api.ts',{'@react-native-async-storage/async-storage':{getItem:async()=>null},'expo-secure-store':{},'react-native':{Platform:{OS:'web'}},'@/constants':{aleconnectApiBaseUrl:'https://fixture.invalid'},'@/utils/rate-limit':rateLimit,'@/utils/http-retry':retry,'@/utils/report-transport':transport,'@/utils/uuid':{createUuidV4:()=>'00000000-0000-4000-8000-000000000001'}});
  const original=globalThis.fetch;t.after(()=>globalThis.fetch=original);let attempts=0;globalThis.fetch=async()=>new Response(JSON.stringify({error:'Rejected'}),{status:++attempts===1?500:400});
  await assert.rejects(api.apiRequest('/complaints',{method:'POST',body:'{}'},{idempotent:true}),error=>error.status===400&&error.outcomeUnknown===true);assert.equal(attempts,2);
 });
@@ -68,7 +68,7 @@ test('a success response without a report receipt remains unconfirmed',async()=>
 });
 
 test('an already cancelled request never starts another transport attempt',async t=>{
- const api=await load('src/services/api.ts',{'@react-native-async-storage/async-storage':{getItem:async()=>null},'expo-secure-store':{},'react-native':{Platform:{OS:'web'}},'@/constants':{aleconnectApiBaseUrl:'https://fixture.invalid'},'@/utils/rate-limit':rateLimit,'@/utils/http-retry':retry,'@/utils/report-transport':transport});
+ const api=await load('src/services/api.ts',{'@react-native-async-storage/async-storage':{getItem:async()=>null},'expo-secure-store':{},'react-native':{Platform:{OS:'web'}},'@/constants':{aleconnectApiBaseUrl:'https://fixture.invalid'},'@/utils/rate-limit':rateLimit,'@/utils/http-retry':retry,'@/utils/report-transport':transport,'@/utils/uuid':{createUuidV4:()=>'00000000-0000-4000-8000-000000000001'}});
  const original=globalThis.fetch;t.after(()=>globalThis.fetch=original);let calls=0;globalThis.fetch=async()=>{calls++;return new Response('{}')};
  const controller=new AbortController();controller.abort();
  await assert.rejects(api.apiRequest('/service-status',{signal:controller.signal}),/cancelled/);assert.equal(calls,0);

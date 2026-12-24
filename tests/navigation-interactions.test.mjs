@@ -15,10 +15,11 @@ test('tab selection emits cancellable tabPress and targets the main tab pages',a
  const calls=[]; let prevented=false; const bar='FloatingAppBar';
  const module=await load('src/components/floating-tabs-bar.tsx',{'react-native':{View:'View'},'expo-router':{usePathname:()=>'/home'},'@/components/floating-app-bar':{FloatingAppBar:bar},'@/context/guest-access-context':{useGuestAccess:()=>({guest:false})}});
  const state={index:0,routes:[{key:'home-key',name:'home'},{key:'reports-key',name:'reports'},{key:'profile-key',name:'profile'}]};
- const navigation={navigate:(...args)=>calls.push(args),emit:event=>{calls.push(event);return {defaultPrevented:prevented};}};
- const onSelect=find(module.FloatingTabsBar({state,navigation}),bar).props.onSelect;
- onSelect(1); assert.deepEqual(calls,[{type:'tabPress',target:'reports-key',canPreventDefault:true},['reports']]);
- calls.length=0; onSelect(2); assert.deepEqual(calls[1],['profile']);
+ const emitter={emit:event=>{calls.push(event);return {defaultPrevented:prevented};}};
+ const navigateToTab=(...args)=>calls.push(args);
+ const onSelect=find(module.FloatingTabsBar({state,emitter,navigateToTab}),bar).props.onSelect;
+ onSelect(1); assert.deepEqual(calls,[{type:'tabPress',target:'reports-key',canPreventDefault:true},['reports-key']]);
+ calls.length=0; onSelect(2); assert.deepEqual(calls[1],['profile-key']);
  calls.length=0; prevented=true;onSelect(0);assert.equal(calls.length,1);
  calls.length=0;onSelect(99);assert.equal(calls.length,0);
 });
@@ -32,7 +33,7 @@ test('main scroll surfaces reset on focus and repeated tab selection',async()=>{
  const module=await load('src/hooks/use-main-page-scroll.ts',{'react':{useRef:value=>value===false?{current:false}:ref,useCallback:fn=>fn,useEffect:fn=>fn()},'expo-router':{useFocusEffect:fn=>{focus=fn;},useNavigation:()=>({isFocused:()=>true,getState:()=>({type:"stack"}),getParent:()=>({addListener:(name,fn)=>{assert.equal(name,'tabPress');listener=fn;return()=>{};}})})}});
  assert.equal(module.useMainPageScroll(),ref);focus();listener();assert.deepEqual(calls,[{offset:0,animated:false},{offset:0,animated:false}]);
  for(const file of ['reports/main-screen','advisories/advisories-screen','hotlines/hotlines-screen','profile/account-screen'])assert.ok((await read('src/features/'+file+'.tsx')).includes('ref={scrollRef}'));
- assert.match(await read('src/features/home/home-screen.tsx'), /useMainPageScroll(?:<ScrollView>)?\(updates\.reload\)/);
+ assert.match(await read('src/features/home/home-screen.tsx'), /useMainPageScroll(?:<ScrollView(?:Ref)?>)?\(updates\.reload\)/);
 });
 test('all implicit toast calls default to top while explicit placement is retained',async()=>{
  const module=await load('src/components/panelui/toast-store.ts',{});const store=new module.ToastStore();
@@ -44,8 +45,9 @@ test('guest Reports tab opens the feature sheet without navigating into private 
  const calls=[], bar='FloatingAppBar';
  const module=await load('src/components/floating-tabs-bar.tsx',{'react-native':{View:'View'},'expo-router':{usePathname:()=>'/home'},'@/components/floating-app-bar':{FloatingAppBar:bar},'@/context/guest-access-context':{useGuestAccess:()=>({guest:true,requestSignIn:(...args)=>calls.push(['gate',...args])})}});
  const state={index:0,routes:[{key:'home',name:'home'},{key:'reports',name:'reports'},{key:'profile',name:'profile'}]};
- const navigation={navigate:(...args)=>calls.push(['navigate',...args]),emit:()=>({defaultPrevented:false})};
- const onSelect=find(module.FloatingTabsBar({state,navigation}),bar).props.onSelect;
+ const emitter={emit:()=>({defaultPrevented:false})};
+ const navigateToTab=(...args)=>calls.push(['navigate',...args]);
+ const onSelect=find(module.FloatingTabsBar({state,emitter,navigateToTab}),bar).props.onSelect;
  onSelect(1);assert.deepEqual(calls,[['gate','/reports','reports']]);
  calls.length=0;onSelect(2);assert.deepEqual(calls,[['navigate','profile']]);
 });

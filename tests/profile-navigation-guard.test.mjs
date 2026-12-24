@@ -26,7 +26,8 @@ for (const scenario of [
     if (!scenario.nested) throw new Error("Recursive router.back() would crash the native navigator");
     nestedCalls++;
   };
-  const cleanup = new Function("navigation", "busy", "view", "changes", "exit", "return (" + removalEffect + ")();")(navigation, scenario.busy, scenario.view, scenario.changes, exit);
+  const compiled = ts.transpileModule("return (" + removalEffect + ")();", { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText.replace('"use strict";', "");
+  const cleanup = new Function("navigation", "busy", "view", "changes", "exit", compiled)(navigation, scenario.busy, scenario.view, scenario.changes, exit);
   handler({ preventDefault() { prevented = true; } });
   assert.equal(prevented, scenario.blocked);
   assert.equal(nestedCalls, Number(scenario.nested));
