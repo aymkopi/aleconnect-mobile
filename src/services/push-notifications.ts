@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 
@@ -121,7 +122,7 @@ async function configureAndroidNotificationChannels(): Promise<void> {
     Notifications.setNotificationChannelAsync(
       notificationSoundChannels.highCritical.id,
       {
-        importance: Notifications.AndroidImportance.MAX,
+        importance: AndroidImportance.MAX,
         lightColor: "#DC2626",
         name: notificationSoundChannels.highCritical.name,
         sound: notificationSoundChannels.highCritical.sound,
@@ -131,7 +132,7 @@ async function configureAndroidNotificationChannels(): Promise<void> {
     Notifications.setNotificationChannelAsync(
       notificationSoundChannels.info.id,
       {
-        importance: Notifications.AndroidImportance.DEFAULT,
+        importance: AndroidImportance.DEFAULT,
         lightColor: "#208AEF",
         name: notificationSoundChannels.info.name,
         sound: notificationSoundChannels.info.sound,
@@ -140,7 +141,7 @@ async function configureAndroidNotificationChannels(): Promise<void> {
     Notifications.setNotificationChannelAsync(
       notificationSoundChannels.lowMedium.id,
       {
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: AndroidImportance.HIGH,
         lightColor: "#F59E0B",
         name: notificationSoundChannels.lowMedium.name,
         sound: notificationSoundChannels.lowMedium.sound,
