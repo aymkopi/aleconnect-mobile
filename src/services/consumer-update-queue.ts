@@ -1,3 +1,4 @@
+import { UUID_PATTERN } from "@/utils/uuid";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { apiRequest, getAuthToken, getAuthTokenRevision, ApiRequestError, type AuthSession } from "@/services/api";
@@ -18,7 +19,7 @@ const storageKey = "consumer_report_updates_v1";
 const mutate = createKeyedSerialExecutor();
 const syncs = createPromiseRegistry<string, QueuedConsumerUpdate[]>();
 const listeners = new Set<() => void>();
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const uuid = UUID_PATTERN;
 async function readQueue(): Promise<QueuedConsumerWork[]> {
   const raw = await AsyncStorage.getItem(storageKey);
   if (!raw) return [];

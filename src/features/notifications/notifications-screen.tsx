@@ -518,7 +518,7 @@ function NotificationInbox({ access }: { access: NotificationAccess }) {
                 } else router.push("/advisories");
               }}
             />
-          ) : null
+          ) : undefined
         }
         ListFooterComponent={
           <View className="py-4 gap-3">

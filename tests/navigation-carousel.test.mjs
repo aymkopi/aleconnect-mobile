@@ -17,7 +17,7 @@ test('list cards get exactly one compact separator instead of duplicated list ga
  for(const path of ['reports/main-screen','advisories/advisories-screen']) {
  const source=await read('src/features/'+path+'.tsx');
  const style=source.slice(source.indexOf('contentContainerStyle={{'),source.indexOf('ListHeaderComponent='));
- assert.match(source, /ItemSeparatorComponent=\{\(\) => <View style=\{\{ height: (?:12|CARD_GAP) \}\} \/>\}/);
+ assert.match(source, /ItemSeparatorComponent=\{(?:CardSeparator|\(\) => <View style=\{\{ height: (?:12|CARD_GAP) \}\} \/>)\}/);
  assert.ok(!style.includes('gap: 12'));
  }
 });

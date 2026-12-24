@@ -1,5 +1,12 @@
 # Implementation history
 
+## Ecosystem audit hardening, SDK 58 upgrade, and i18n (2026-12-24)
+
+- Scope: upgrade to Expo SDK 58 (`expo@^58.0.0`, `react@19.3.0`, `react-native@0.88.2`, `expo-router@~58.1.0`), add `en`/`fil`/`bcl` i18n (`src/i18n/`, `LocaleProvider`, `LanguageSelector`, live tab titles), add and wire `HazardSafetyCard`, `multi-property-summary.ts` on Home, debounced `report-draft-storage.ts` autosave/restore/clear in `new-report-screen.tsx`, extract `new-report-sections.tsx` (`M-30`), consolidate UUID helpers in `src/utils/uuid.ts` (`M-31`), fix `tab-stack-boundary.test.mjs` for SDK 58 `resolveNavigationDestination`, add `.env.example`, and harden queue/auth/avatar/cache handling.
+- Verification: `npx expo-doctor` 20/20 PASS, 13 targeted suites 54/54 PASS, `git diff --check` PASS, Android Hermes export PASS (4515 modules, 10 MB HBC).
+- Remaining risks: `npm run typecheck` reports 152 SDK 58 / RN 0.88 typing errors (`uniwind@1.14.1` / `@types/react@19.3.4` / `expo-modules-core` / stale `.expo/types/router.d.ts`) that block CI release publication until resolved.
+- Next: resolve `typecheck` (compare `uniwind@1.13.2` + `@types/react@19.3.0` from Lineman and fix `offline-map-native.ts` + stale router types), then commit/push `master` to trigger `android-alpha-release.yml`.
+
 ## Report rejection release (2026-12-14)
 
 - Scope: publish the consumer rejection timeline and completed-work explanation in Mobile 1.12.0-alpha after Staff 2.2.0-alpha deployment.

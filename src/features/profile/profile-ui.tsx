@@ -225,7 +225,7 @@ export function useProfileBackGuard(blocked: boolean, onBack: () => void) {
   );
   useEffect(
     () =>
-      navigation.addListener("beforeRemove", (event) => {
+      navigation.addListener("beforeRemove" as never, (event: { preventDefault: () => void }) => {
         if (blocked && !allow.current) {
           event.preventDefault();
           onBack();

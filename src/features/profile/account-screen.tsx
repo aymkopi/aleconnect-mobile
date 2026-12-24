@@ -1,4 +1,6 @@
+import type { ScrollViewRef } from '@/components/panelui/refs';
 import { ContentSkeleton } from "@/components/content-skeleton";
+import { LanguageSelector } from "./language-selector";
 import { DataNotice } from "@/components/data-state";
 import { appScrollableBottomPadding } from "@/components/floating-app-bar";
 import { MainPageHeader } from "@/components/main-page-header";
@@ -96,7 +98,7 @@ export default function AccountScreen() {
   const params = useLocalSearchParams<{ appearance?: string }>();
   const { theme, hasAdaptiveThemes } = useUniwind(),
     appearance = hasAdaptiveThemes ? "system" : theme;
-  const scrollRef = useMainPageScroll<ScrollView>(
+  const scrollRef = useMainPageScroll<ScrollViewRef>(
     useCallback(() => {
       if (!fixtures && session) void reload({ forceNetwork: true });
     }, [fixtures, session, reload]),
@@ -295,6 +297,7 @@ export default function AccountScreen() {
             </View>
           </GuideStep>
         ))}
+        <LanguageSelector />
         {!session && !fixtures ? (
           <Button
             variant="outline"

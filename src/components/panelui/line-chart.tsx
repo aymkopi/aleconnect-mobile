@@ -169,7 +169,7 @@ export function useLineChart() {
   };
 }
 
-export interface LineChartProps extends ViewProps, ChartAccessibilityProps<LineChartDatum> {
+export interface LineChartProps extends Omit<ViewProps, 'accessibilityLabel' | 'accessibilityHint'>, ChartAccessibilityProps<LineChartDatum> {
   className?: string;
   /** The rows. Each one is a point along the x-axis. */
   data: LineChartDatum[];

@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 /**
  * Separator — a rule between content.
  *
@@ -81,7 +82,7 @@ export interface SeparatorProps
   labelClassName?: string;
 }
 
-export const Separator = forwardRef<View, SeparatorProps>(
+export const Separator = forwardRef<ViewRef, SeparatorProps>(
   (
     {
       className,

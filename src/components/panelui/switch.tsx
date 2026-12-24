@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { forwardRef, useEffect } from "react";
 import { Pressable, View, type PressableProps } from "react-native";
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, } from "react-native-reanimated";
@@ -90,7 +91,7 @@ export interface SwitchProps extends VariantProps<typeof switchVariants>, Pick<P
  * a row built around it is still a row.
  */
 const NATIVE_TOGGLE_HEIGHT = 32;
-export const Switch = forwardRef<View, SwitchProps>(({ className, value, onValueChange, disabled, size = "md", native, label, haptics, accessibilityLabel, accessibilityHint, accessibilityLabelledBy, }, ref) => {
+export const Switch = forwardRef<ViewRef, SwitchProps>(({ className, value, onValueChange, disabled, size = "md", native, label, haptics, accessibilityLabel, accessibilityHint, accessibilityLabelledBy, }, ref) => {
     const progress = useSharedValue(value ? 1 : 0);
     // The track is mirrored by Yoga, but a transform is not — so "on" would
     // otherwise still be on the right in a right-to-left subtree, which reads

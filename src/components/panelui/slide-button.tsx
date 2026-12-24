@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { useAppReducedMotion } from "@/hooks/use-app-reduced-motion";
 /**
  * SlideButton — drag across to confirm, with the distance drawn on the button.
@@ -278,7 +279,7 @@ function SlideButtonRoot(
     children,
     ...props
   }: SlideButtonProps,
-  ref: React.Ref<View>
+  ref: React.Ref<ViewRef>
 ) {
   const reducedMotion = useAppReducedMotion();
   const sign = useDirectionSign();

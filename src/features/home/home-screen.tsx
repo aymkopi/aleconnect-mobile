@@ -1,3 +1,4 @@
+import type { ScrollViewRef } from '@/components/panelui/refs';
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { appScrollableBottomPadding } from "@/components/floating-app-bar";
 import { Button } from "@/components/panelui/button";
@@ -31,6 +32,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import { getHomeLayout } from "./home-layout";
+import { summarizeMultiPropertyOutages } from "./multi-property-summary";
 import { openContact } from "@/features/hotlines/contact-card";
 const actions = [
   { label: "Report\nan issue", icon: Plus, route: "/reports/new" },
@@ -77,7 +79,7 @@ export default function HomeScreen() {
       force,
     }),
   );
-  const scrollRef = useMainPageScroll<ScrollView>(updates.reload);
+  const scrollRef = useMainPageScroll<ScrollViewRef>(updates.reload);
   const items = fixtures ? fixtureUpdates : (updates.data?.items ?? []);
   const name = fixtures
     ? "ka-ALECO"
@@ -402,6 +404,36 @@ export default function HomeScreen() {
             </View>
           )}
         </GuideStep>
+        {!guest && accountContext && accountContext.accounts.length > 1 ? (() => {
+          const summary = summarizeMultiPropertyOutages(
+            accountContext.accounts.map((account) => ({
+              serviceAccountId: account.id,
+              label: account.registeredName || account.accountNumber || "Linked account",
+              matchState: "coverage_unknown",
+              activeCount: 0,
+            })),
+          );
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`View ${summary.items.length} linked properties`}
+              className="mx-4 rounded-xl bg-card px-3 py-2.5 flex-row items-center justify-between gap-3"
+              onPress={() => router.push("/profile/accounts")}
+            >
+              <View className="flex-1 gap-0.5">
+                <Text weight="semibold" size="sm">
+                  {summary.items.length} linked properties
+                </Text>
+                <Text muted size="xs" numberOfLines={1}>
+                  {summary.affectedCount > 0
+                    ? `${summary.affectedCount} with active notices`
+                    : "Tap to check service accounts"}
+                </Text>
+              </View>
+              <ChevronRight size={18} color={foreground} />
+            </Pressable>
+          );
+        })() : null}
         <View
           className="mx-4 rounded-xl bg-card px-3 py-2 flex-row items-center justify-between gap-3"
           style={{ minHeight: layout.ctaHeight }}

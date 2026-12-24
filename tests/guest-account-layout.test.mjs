@@ -15,6 +15,7 @@ async function renderAccount(guest, retainedStates = [], loading = false) {
   const router = { push: (...args) => actions.push(["router", ...args]), replace: () => {}, setParams: () => {} };
   const modules = {
     "./profile-state": { accountProfileIdentifier },
+    "./language-selector": { LanguageSelector: "LanguageSelector" },
     "@/components/content-skeleton": { ContentSkeleton: "ContentSkeleton" },
     "@/components/data-state": { DataState: "DataState", DataNotice: "DataNotice" },
     "react": { useRef: value => ({ current: value }), useCallback: fn => fn, useEffect: fn => effects.push(fn), useState: value => [retainedStates[stateIndex++] ?? value, next => stateChanges.push(next)] },

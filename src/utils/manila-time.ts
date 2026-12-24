@@ -232,6 +232,10 @@ export function formatManilaAdvisoryInterruptionRange(
   return null;
 }
 
+const manilaRelativeTimeFormatter = new Intl.RelativeTimeFormat(MANILA_LOCALE, {
+  numeric: "auto",
+});
+
 export function formatManilaRelativeTime(
   value: string,
   reference = new Date(),
@@ -240,15 +244,12 @@ export function formatManilaRelativeTime(
   if (!date || Number.isNaN(reference.getTime())) return "Date unavailable";
 
   const seconds = Math.round((date.getTime() - reference.getTime()) / 1_000);
-  const formatter = new Intl.RelativeTimeFormat(MANILA_LOCALE, {
-    numeric: "auto",
-  });
-  if (Math.abs(seconds) < 60) return formatter.format(seconds, "second");
+  if (Math.abs(seconds) < 60) return manilaRelativeTimeFormatter.format(seconds, "second");
   const minutes = Math.round(seconds / 60);
-  if (Math.abs(minutes) < 60) return formatter.format(minutes, "minute");
+  if (Math.abs(minutes) < 60) return manilaRelativeTimeFormatter.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return formatter.format(hours, "hour");
-  return formatter.format(Math.round(hours / 24), "day");
+  if (Math.abs(hours) < 24) return manilaRelativeTimeFormatter.format(hours, "hour");
+  return manilaRelativeTimeFormatter.format(Math.round(hours / 24), "day");
 }
 
 export function isApiInstantExpired(value: string, reference = new Date()) {

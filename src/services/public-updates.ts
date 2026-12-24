@@ -95,7 +95,7 @@ export async function fetchPublicUpdates(options: AdvisoryScope & { limit?: numb
       return normalized;
     })
     .catch(async (error) => {
-      if (error instanceof ApiRequestError && ([401, 403].includes(error.status ?? 0) || ["ACCOUNT_NOT_ACCESSIBLE", "STALE_ACCESS_REVISION"].includes(error.code ?? ""))) {
+      if (error instanceof ApiRequestError && ([401, 403, 409].includes(error.status ?? 0) || ["ACCOUNT_NOT_ACCESSIBLE", "STALE_ACCESS_REVISION"].includes(error.code ?? ""))) {
         await clearPublicUpdatesCache(options);
         throw error;
       }

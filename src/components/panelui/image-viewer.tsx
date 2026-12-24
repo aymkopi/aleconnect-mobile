@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { useAppReducedMotion } from "@/hooks/use-app-reduced-motion";
 /**
  * ImageViewer — a picture that opens out of the page to fill the screen.
@@ -473,7 +474,7 @@ function ImageViewerTrigger({
 }: ImageViewerTriggerProps) {
   const { store, hiddenId, openItem } = useViewer('ImageViewer.Trigger');
   const id = useId();
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewRef>(null);
   const orderRef = useRef<number | null>(null);
   orderRef.current ??= store.nextOrder();
 

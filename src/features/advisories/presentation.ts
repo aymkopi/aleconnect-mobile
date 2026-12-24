@@ -63,6 +63,8 @@ export function updateRoute(item: MobilePublicUpdate) {
     ? { pathname: "/advisory/[id]" as const, params: { id: item.id } }
     : { pathname: "/advisory/post/[id]" as const, params: { id: item.id } };
 }
+const MAX_CURSOR_SCAN_PAGES = 5;
+
 export async function findPublicPost(
   id: string,
   readPage: (cursor: string | null) => Promise<MobilePublicUpdatesPage>,
@@ -70,7 +72,7 @@ export async function findPublicPost(
   if (!id) return null;
   let cursor: string | null = null;
   const seen = new Set<string>();
-  while (true) {
+  for (let pageCount = 0; pageCount < MAX_CURSOR_SCAN_PAGES; pageCount += 1) {
     const page = await readPage(cursor);
     const post = page.items.find(
       (item) => item.kind === "facebook_post" && item.id === id,
@@ -82,6 +84,7 @@ export async function findPublicPost(
     seen.add(page.nextCursor);
     cursor = page.nextCursor;
   }
+  return null;
 }
 export async function readUpdate<T>(read: () => Promise<T | null>) {
   try {

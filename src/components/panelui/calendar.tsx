@@ -1,3 +1,4 @@
+import type { ScrollViewRef } from '@/components/panelui/refs';
 /**
  * Calendar — a month of days, for picking one, several, or a range.
  *
@@ -770,7 +771,7 @@ function CaptionDropdown({
   onSelect: (index: number) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const list = useRef<ScrollView>(null);
+  const list = useRef<ScrollViewRef>(null);
   /*
    * The check is given a colour rather than left to its own fallback, which is
    * white — right inside a filled control, invisible on this panel.

@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { useAppReducedMotion } from "@/hooks/use-app-reduced-motion";
 // PanelUI ProgressButton 0.108.0; completion requires an uninterrupted JS-clock hold.
 
@@ -228,7 +229,7 @@ export interface ProgressButtonProps
   children?: ReactNode;
 }
 
-const ProgressButtonRoot = forwardRef<View, ProgressButtonProps>(
+const ProgressButtonRoot = forwardRef<ViewRef, ProgressButtonProps>(
   function ProgressButtonRoot(
     {
       className,

@@ -1,3 +1,4 @@
+import type { ScrollViewRef } from '@/components/panelui/refs';
 import { DataNotice, DataState } from "@/components/data-state";
 import { appScrollableBottomPadding } from "@/components/floating-app-bar";
 import { MainPageHeader } from "@/components/main-page-header";
@@ -42,7 +43,7 @@ export default function HotlinesScreen() {
   const data = useScopedRead(fixtures ? null : "hotlines", (force) =>
     fetchHotlines({ force }),
   );
-  const scrollRef = useMainPageScroll<ScrollView>(data.reload);
+  const scrollRef = useMainPageScroll<ScrollViewRef>(data.reload);
   const alecoOffset = useRef(0);
   const { refresh, refreshing } = useManualRefresh(
     "hotlines", fixtures ? "fixture" : session?.user.id ?? "guest",

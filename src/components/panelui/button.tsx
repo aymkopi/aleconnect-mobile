@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { createContext, forwardRef, useContext, type ReactNode } from "react";
 import { View } from "react-native";
 import { tv, type VariantProps } from "tailwind-variants";
@@ -306,7 +307,7 @@ const NATIVE_VARIANT: Record<NonNullable<ButtonVariantProps["variant"]>, "filled
     ghost: "text",
     social: "filled",
 };
-export const Button = forwardRef<View, ButtonProps>(({ children, className, labelClassName, variant, size, fullWidth, disabled, loading = false, spinnerProps, startContent, endContent, native, systemImage, glass = false, accessibilityState, ...props }, ref) => {
+export const Button = forwardRef<ViewRef, ButtonProps>(({ children, className, labelClassName, variant, size, fullWidth, disabled, loading = false, spinnerProps, startContent, endContent, native, systemImage, glass = false, accessibilityState, ...props }, ref) => {
     const isDisabled = disabled || loading;
     const nativeUI = native ? getNativeUI() : null;
     /*

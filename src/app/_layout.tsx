@@ -1,4 +1,5 @@
 import { VisualPreviewProvider } from "@/context/visual-preview-context";
+import { LocaleProvider } from "@/i18n/locale-context";
 import { GuestAccessProvider } from "@/context/guest-access-context";
 import { AppGuideProvider } from "@/context/app-guide-context";
 import { PANELUI_PREVIEW } from "@/constants/panelui-preview";
@@ -366,6 +367,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
     <PanelUIProvider>
+      <LocaleProvider>
       <VisualPreviewProvider>
         <AuthSessionProvider>
           <ConsumerAccountProvider>
@@ -385,6 +387,7 @@ export default function RootLayout() {
           </ConsumerAccountProvider>
         </AuthSessionProvider>
       </VisualPreviewProvider>
+      </LocaleProvider>
     </PanelUIProvider>
     </ThemeProvider>
   );

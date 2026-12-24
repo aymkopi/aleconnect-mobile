@@ -1,9 +1,9 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { forwardRef, useCallback } from 'react';
 import {
   Pressable,
   type GestureResponderEvent,
   type PressableProps,
-  type View,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -28,7 +28,7 @@ export interface AnimatedPressableProps extends PressableProps {
  * Pressable with UI-thread press feedback (scale/opacity via Reanimated).
  * The shared base for every interactive PanelUI component.
  */
-export const AnimatedPressable = forwardRef<View, AnimatedPressableProps>(
+export const AnimatedPressable = forwardRef<ViewRef, AnimatedPressableProps>(
   (
     { pressScale = 0.97, pressOpacity = 1, onPressIn, onPressOut, style, ...props },
     ref

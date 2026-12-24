@@ -137,11 +137,19 @@ export async function uploadCurrentUserAvatar(
     { method: "POST", body: JSON.stringify({ contentType, ...scopeBody(scope) }) },
     { authToken },
   );
-  const uploadResponse = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: { "content-type": contentType },
-    body: imageBytes,
-  });
+  const uploadController = new AbortController();
+  const uploadTimeout = setTimeout(() => uploadController.abort(), 30_000);
+  let uploadResponse: Response;
+  try {
+    uploadResponse = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "content-type": contentType },
+      body: imageBytes,
+      signal: uploadController.signal,
+    });
+  } finally {
+    clearTimeout(uploadTimeout);
+  }
   if (!uploadResponse.ok) throw new Error(`Avatar upload failed with ${uploadResponse.status}`);
   const { avatarUrl } = await apiRequest<{ avatarUrl: string }>(
     "/api/mobile/profile/avatar-complete",

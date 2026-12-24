@@ -1,3 +1,4 @@
+import type { TextInputRef, ViewRef } from '@/components/panelui/refs';
 /**
  * InputGroup — an Input with leading and/or trailing decorators.
  *
@@ -15,9 +16,7 @@ import {
 } from 'react';
 import {
   View,
-  type LayoutChangeEvent,
-  type TextInput,
-  type ViewProps,
+  type LayoutChangeEvent,  type ViewProps,
 } from 'react-native';
 import { tv } from 'tailwind-variants';
 import { Input, type InputProps } from '@/components/panelui/input';
@@ -70,7 +69,7 @@ export interface InputGroupProps extends ViewProps {
   children?: ReactNode;
 }
 
-const InputGroupRoot = forwardRef<View, InputGroupProps>(
+const InputGroupRoot = forwardRef<ViewRef, InputGroupProps>(
   ({ className, isDisabled = false, children, ...props }, ref) => {
     const { root } = inputGroupVariants();
     const { prefixWidth, suffixWidth, measureDecorator, removeDecorator } =
@@ -117,7 +116,7 @@ export interface InputGroupDecoratorProps extends ViewProps {
 
 /** Builds Prefix/Suffix, which differ only in which side they measure. */
 function createDecorator(side: 'prefix' | 'suffix') {
-  const Decorator = forwardRef<View, InputGroupDecoratorProps>(
+  const Decorator = forwardRef<ViewRef, InputGroupDecoratorProps>(
     ({ className, isDecorative = false, onLayout, children, ...props }, ref) => {
       const group = useInputGroup();
       const slots = inputGroupVariants({ isDisabled: group?.isDisabled ?? false });
@@ -163,7 +162,7 @@ export type InputGroupInputProps = InputProps;
  * The Input itself. Receives left/right padding matching the measured
  * decorator widths, so its text always clears them.
  */
-const InputGroupInput = forwardRef<TextInput, InputGroupInputProps>(
+const InputGroupInput = forwardRef<TextInputRef, InputGroupInputProps>(
   ({ style, disabled, ...props }, ref) => {
     const group = useInputGroup();
 

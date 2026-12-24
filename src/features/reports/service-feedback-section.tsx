@@ -26,7 +26,7 @@ export function ServiceFeedbackSection({ticketId,cycleId,responseVersion,confirm
   if(!ack||!open)return;
   let timer:ReturnType<typeof setTimeout>|undefined;
   const schedule=(state:string|null)=>{if(timer)clearTimeout(timer);if(state===null||state==='active')timer=setTimeout(()=>{setOpen(false);setAck(false);Keyboard.dismiss();done.current?.();},3000);};
-  schedule(AppState.currentState);const listener=AppState.addEventListener('change',schedule);
+  schedule(AppState.currentState ?? null);const listener=AppState.addEventListener('change',schedule);
   return()=>{if(timer)clearTimeout(timer);listener.remove();};
  },[ack,open]);
  const original=draft?.input;

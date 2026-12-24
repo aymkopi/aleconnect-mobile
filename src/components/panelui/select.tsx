@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 /**
  * Select — a picker with one trigger and four ways of showing its options.
  *
@@ -461,7 +462,7 @@ function SelectRoot({ className, value, valueLabel, onValueChange, placeholder =
     const [query, setQuery] = useState("");
     const [anchor, setAnchor] = useState<Anchor | null>(null);
     const [listHeight, setListHeight] = useState(0);
-    const triggerRef = useRef<View>(null);
+    const triggerRef = useRef<ViewRef>(null);
     const chevron = useSharedValue(0);
     const { height: screenHeight } = useWindowDimensions();
     const insets = useSafeAreaInsets();

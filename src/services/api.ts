@@ -9,6 +9,7 @@ import {
   type RequestPhase,
 } from "@/utils/report-transport";
 import type { ConsumerCapabilities } from "@/features/accounts/contract";
+import { createUuidV4 } from "@/utils/uuid";
 import {isRateLimit,RATE_LIMIT_MESSAGE} from '@/utils/rate-limit';
 
 const authTokenKey = "aleconnect_auth_token_v1";
@@ -40,10 +41,7 @@ export class ApiRequestError extends Error {
 }
 
 export function createApiRequestId() {
-  return (
-    globalThis.crypto?.randomUUID?.() ??
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-  );
+  return createUuidV4();
 }
 
 export type AuthUser = {

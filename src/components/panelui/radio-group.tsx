@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 /**
  * RadioGroup — one choice from a set.
  *
@@ -168,7 +169,7 @@ export interface RadioGroupProps extends ViewProps {
   children: ReactNode;
 }
 
-const RadioGroupRoot = forwardRef<View, RadioGroupProps>(
+const RadioGroupRoot = forwardRef<ViewRef, RadioGroupProps>(
   (
     {
       className,
@@ -233,7 +234,7 @@ export interface RadioGroupItemProps extends Omit<import('react-native').Pressab
   children?: ReactNode;
 }
 
-const RadioGroupItem = forwardRef<View, RadioGroupItemProps>(
+const RadioGroupItem = forwardRef<ViewRef, RadioGroupItemProps>(
   (
     {
       className,

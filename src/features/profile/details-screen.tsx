@@ -160,7 +160,7 @@ function Details({
     else router.replace("/profile");
   }, [busy, changes, router, view, verificationBusy, verificationPassword, setVerificationPassword]);
   useEffect(() => {
-    const unsubscribe = navigation.addListener("beforeRemove", (event) => {
+    const unsubscribe = navigation.addListener("beforeRemove" as never, (event: { preventDefault: () => void }) => {
       if (busy || view === "location" || view === "review" || (view === "edit" && changes)) {
         event.preventDefault();
         if (!busy) exit();

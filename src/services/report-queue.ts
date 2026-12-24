@@ -1,3 +1,4 @@
+import { createUuidV4 } from "@/utils/uuid";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 
@@ -117,10 +118,7 @@ async function replaceQueueItem(nextItem: ReportQueueItem) {
 }
 
 export function createLocalReportId() {
-  const uuid = globalThis.crypto?.randomUUID?.();
-  return (
-    uuid ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-  );
+  return createUuidV4();
 }
 
 export function subscribeReportQueue(listener: () => void) {
@@ -248,11 +246,14 @@ async function submitQueuedReport(item: ReportQueueItem, authToken: string) {
     // Invalidate the report-list cache BEFORE removing the local queue item.
     // Removing the queue item broadcasts a queue change to mounted report
     // surfaces, so the cache must already be invalidated when they react.
-    await clearReportListCache(item.userId);
+    const cacheScopeUserId = freshItem.identityUserId ?? item.userId;
+    await clearReportListCache(cacheScopeUserId);
+    if (cacheScopeUserId !== item.userId) await clearReportListCache(item.userId);
 
     // Immediately tell mounted report surfaces to revalidate against the
     // authoritative complaint API instead of waiting for focus/resume/cache expiry.
-    requestReportRevalidation(item.userId);
+    requestReportRevalidation(cacheScopeUserId);
+    if (cacheScopeUserId !== item.userId) requestReportRevalidation(item.userId);
 
     // The authoritative copy now exists in tickets; remove the local draft so it
     // moves into the normal report list instead of appearing twice.
@@ -262,7 +263,7 @@ async function submitQueuedReport(item: ReportQueueItem, authToken: string) {
       );
     });
 
-    deleteReportEvidence(item.id);
+    void Promise.resolve(deleteReportEvidence(item.id)).catch(() => undefined);
     return submitted;
   } catch (error) {
     const accessFailure = error instanceof ApiRequestError && ["ACCOUNT_NOT_ACCESSIBLE", "STALE_ACCESS_REVISION"].includes(error.code ?? "");

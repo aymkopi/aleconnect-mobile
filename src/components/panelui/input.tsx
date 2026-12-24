@@ -1,3 +1,4 @@
+import type { TextInputRef } from '@/components/panelui/refs';
 /**
  * Input — a text field with a label, a description and an error line.
  *
@@ -186,7 +187,7 @@ export interface InputProps extends TextInputProps, Omit<InputVariantProps, "dis
     keyboardBottomInset?: number;
 }
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
-export const Input = forwardRef<TextInput, InputProps>(({ className, containerClassName, label, description, errorMessage, isRequired, disabled, startContent, endContent, interactiveContent = true, variant, size, avoidKeyboard = false, keyboardMode = "lift", keyboardOffset = 16, keyboardBottomInset = 0, onFocus, onBlur, style, ...props }, ref) => {
+export const Input = forwardRef<TextInputRef, InputProps>(({ className, containerClassName, label, description, errorMessage, isRequired, disabled, startContent, endContent, interactiveContent = true, variant, size, avoidKeyboard = false, keyboardMode = "lift", keyboardOffset = 16, keyboardBottomInset = 0, onFocus, onBlur, style, ...props }, ref) => {
     const [focused, setFocused] = useState(false);
     const invalid = !!errorMessage;
     // Measured so the text can be padded clear of the content, whatever it

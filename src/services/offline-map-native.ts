@@ -1,6 +1,6 @@
 import NetInfo from "@react-native-community/netinfo";
 import { Directory, File, Paths } from "expo-file-system";
-import { requireOptionalNativeModule } from "expo-modules-core";
+import { requireOptionalNativeModule } from "expo";
 import { AppState, Platform } from "react-native";
 import bundledStyle from "@/assets/maps/albay-bright.json";
 import { createApiRequestId } from "./api";
@@ -22,7 +22,7 @@ export function offlineMapSupport() {
 
 export async function nativeMapStyle() {
   if (Platform.OS === "web") throw Error("Offline maps require Android or iOS.");
-  await offlineMapSupport();
+  if (!(await offlineMapSupport())) throw Error("Native map downloads are unavailable in this build.");
   const directory = new Directory(Paths.document, "public-maps");
   directory.create({ idempotent: true, intermediates: true });
   const style = new File(directory, `${OFFLINE_MAP_STYLE_VERSION}.json`);

@@ -1,3 +1,4 @@
+import type { ScrollViewRef, ViewRef } from '@/components/panelui/refs';
 /**
  * Tour — the walkthrough that introduces a screen one control at a time.
  *
@@ -140,7 +141,7 @@ interface TourStepEntry {
   padding?: number;
   radius?: number;
   placement?: TourPlacement;
-  target: RefObject<View | null>;
+  target: RefObject<ViewRef | null>;
   layout: LayoutRectangle | null;
 }
 
@@ -490,11 +491,11 @@ function TourOverlay({
   const cardHeight = measuredHeight === null ? null : Math.min(measuredHeight, maxCardHeight);
   const activeOrder = useRef(active?.order);
   useLayoutEffect(() => { activeOrder.current = active?.order; }, [active?.order]);
-  const cardRef = useRef<ScrollView>(null);
+  const cardRef = useRef<ScrollViewRef>(null);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || cardHeight === null) return;
-    const node: HTMLElement | undefined = cardRef.current?.getScrollableNode();
+    const node = cardRef.current?.getScrollableNode() as unknown as HTMLElement | undefined;
     if (!node) return;
     const document = node.ownerDocument;
     const keyDown = (event: KeyboardEvent) => {
@@ -964,7 +965,7 @@ function TourStep({
   ...props
 }: TourStepProps) {
   const { register, unregister } = useTour('Tour.Step');
-  const target = useRef<View>(null);
+  const target = useRef<ViewRef>(null);
   const [layout, setLayout] = useState<LayoutRectangle | null>(null);
 
   const entry = useMemo<TourStepEntry>(

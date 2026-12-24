@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { forwardRef, type ReactNode } from "react";
 import { View, type ViewProps } from "react-native";
 import { tv, type VariantProps } from "tailwind-variants";
@@ -70,7 +71,7 @@ export interface BadgeProps extends ViewProps, VariantProps<typeof badgeVariants
      */
     count?: number;
 }
-export const Badge = forwardRef<View, BadgeProps>(({ children, className, labelClassName, variant, shape, size, count, ...props }, ref) => {
+export const Badge = forwardRef<ViewRef, BadgeProps>(({ children, className, labelClassName, variant, shape, size, count, ...props }, ref) => {
     const resolvedShape = shape ?? (count !== undefined ? "count" : "default");
     const { root, label } = badgeVariants({ variant, shape: resolvedShape, size });
     const content = count !== undefined

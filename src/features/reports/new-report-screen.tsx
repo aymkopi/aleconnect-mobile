@@ -7,22 +7,10 @@ import { selectServiceRequest } from "@/features/services/service-request-contra
 import { useAppGuide } from "@/context/app-guide-context";
 import { toast } from "@/components/panelui/toast";
 import {
-  Activity,
   Check,
-  CircleEllipsis,
-  ClipboardCheck,
-  Cpu,
-  Gauge,
-  Lightbulb,
   MapPin,
   LocateFixed,
-  Pencil,
-  Plug,
-  PowerOff,
-  Scissors,
   TriangleAlert,
-  ZapOff,
-  type LucideIcon,
 } from "lucide-react-native";
 import { Button } from "@/components/panelui/button";
 import { BottomSheet } from "@/components/panelui/bottom-sheet";
@@ -58,6 +46,7 @@ import {
   type ComplaintFormState,
 } from "./data";
 import { ReportPage } from "./components/report-page";
+import { HazardSafetyCard, isElectricalHazardCategory } from "./components/hazard-safety-card";
 import { ReportReceipt } from "./report-receipt";
 import { KnownOutageChoice } from "./known-outage-choice";
 import { useScopedRead } from "@/hooks/use-scoped-read";
@@ -95,92 +84,19 @@ import {
   deleteEvidencePhoto,
   prepareEvidencePhoto,
 } from "@/utils/evidence-image-processing";
-
-const stepLabels = [
-  "Account",
-  "Issue & type",
-  "Location",
-  "Details",
-  "Photos",
-  "Review",
-];
-const categoryIcons: LucideIcon[] = [
-  ZapOff,
-  Activity,
-  Plug,
-  TriangleAlert,
-  Gauge,
-  Scissors,
-  PowerOff,
-  Lightbulb,
-  Cpu,
-  CircleEllipsis,
-  ClipboardCheck,
-];
-const fixtureImages = [
-  require("@/assets/aleconnect/report-evidence-1.png"),
-  require("@/assets/aleconnect/report-evidence-2.png"),
-  require("@/assets/aleconnect/report-evidence-3.png"),
-];
-function Heading({
-  children,
-  description,
-}: {
-  children: string;
-  description?: string;
-}) {
-  return (
-    <View className="gap-1">
-      <Text
-        accessibilityRole="header"
-        style={{
-          fontFamily: "PlusJakartaSans_600SemiBold",
-          fontSize: 22,
-          lineHeight: 30,
-        }}
-      >
-        {children}
-      </Text>
-      {description ? (
-        <Text size="sm" muted>
-          {description}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-function EditRow({ title, onPress }: { title: string; onPress: () => void }) {
-  const [primary] = useAppColors(["primary"]);
-  return (
-    <View className="flex-row items-center justify-between gap-3">
-      <Text size="sm" weight="semibold" className="flex-1">
-        {title}
-      </Text>
-      <Button
-        size="sm"
-        variant="ghost"
-        onPress={onPress}
-        accessibilityLabel={`Edit ${title}`}
-        startContent={<Pencil size={14} color={primary} />}
-      >
-        Edit
-      </Button>
-    </View>
-  );
-}
-function draftHasContent(form: ComplaintFormState) {
-  return Boolean(
-    form.categoryId ||
-    form.typeId ||
-    form.categoryDescription ||
-    form.typeDescription ||
-    form.desiredAction ||
-    form.currentRegisteredName ||
-    form.requestedRegisteredName ||
-    form.photoUploads.length ||
-    !form.useHomeAddress,
-  );
-}
+import {
+  clearReportDraft,
+  loadReportDraft,
+  saveReportDraft,
+} from "@/services/report-draft-storage";
+import {
+  EditRow,
+  Heading,
+  categoryIcons,
+  draftHasContent,
+  fixtureImages,
+  stepLabels,
+} from "./components/new-report-sections";
 
 export default function NewReportScreen() {
   const { serviceRequest: requestedServiceKind } = useLocalSearchParams<{serviceRequest?: string}>();
@@ -225,6 +141,47 @@ export default function NewReportScreen() {
     [metaRetry, setMetaRetry] = useState(0);
   const [selectedAccount, setSelectedAccount] = useState<string | null>(null),
     [scope, setScope] = useState<ReportDraftScope | null>(null);
+  const hydratedDraftKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const identityUserId = accountContext?.identityUserId ?? session?.user.id;
+    if (fixtures || !identityUserId || !selectedAccount) return;
+    const draftKey = `${identityUserId}:${selectedAccount}`;
+    if (hydratedDraftKeyRef.current === draftKey) return;
+    hydratedDraftKeyRef.current = draftKey;
+    let active = true;
+    void loadReportDraft(identityUserId, selectedAccount).then((saved) => {
+      if (!active || !saved) return;
+      setForm((current) =>
+        draftHasContent(current)
+          ? current
+          : {
+              ...current,
+              ...(saved.categoryId ? { categoryId: saved.categoryId } : {}),
+              ...(saved.typeId ? { typeId: saved.typeId } : {}),
+              ...(saved.categoryDescription ? { categoryDescription: saved.categoryDescription } : {}),
+              ...(saved.typeDescription ? { typeDescription: saved.typeDescription } : {}),
+              ...(saved.desiredAction ? { desiredAction: saved.desiredAction } : {}),
+              ...(saved.landmark ? { landmark: saved.landmark } : {}),
+            },
+      );
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [accountContext?.identityUserId, fixtures, selectedAccount, session?.user.id]);
+  useEffect(() => {
+    const identityUserId = accountContext?.identityUserId ?? session?.user.id;
+    if (fixtures || !identityUserId || !selectedAccount || !draftHasContent(form)) return;
+    const timer = setTimeout(() => {
+      void saveReportDraft(identityUserId, selectedAccount, {
+        categoryId: form.categoryId || undefined,
+        typeId: form.typeId || undefined,
+        categoryDescription: form.categoryDescription || undefined,
+        typeDescription: form.typeDescription || undefined,
+        desiredAction: form.desiredAction || undefined,
+        landmark: form.landmark || undefined,
+      }).catch(() => undefined);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [accountContext?.identityUserId, fixtures, form, selectedAccount, session?.user.id]);
   useEffect(() => {
     const selected = selectServiceRequest(meta.serviceRequestKinds ?? [], requestedServiceKind);
     const key = `${selectedAccount}:${requestedServiceKind}`;
@@ -257,6 +214,11 @@ export default function NewReportScreen() {
       ticketId: string;
       ticketNumber: string;
     } | null>(null);
+  useEffect(() => {
+    const identityUserId = accountContext?.identityUserId ?? session?.user.id;
+    if (fixtures || !receipt || !identityUserId || !selectedAccount) return;
+    void clearReportDraft(identityUserId, selectedAccount);
+  }, [accountContext?.identityUserId, fixtures, receipt, selectedAccount, session?.user.id]);
   const reportId = useRef(createLocalReportId()),
     leaving = useRef(false),
     mounted = useRef(true),
@@ -546,7 +508,7 @@ export default function NewReportScreen() {
   );
   useEffect(
     () =>
-      navigation.addListener("beforeRemove", (event) => {
+      navigation.addListener("beforeRemove" as never, (event: { preventDefault: () => void }) => {
         if (leaving.current) return;
         event.preventDefault();
         back();
@@ -1237,6 +1199,11 @@ export default function NewReportScreen() {
             {step === 3 ? (
               <>
                 <Heading>Where is the issue?</Heading>
+                <HazardSafetyCard
+                  visible={isElectricalHazardCategory(
+                    `${category?.title ?? ""} ${type?.title ?? ""}`,
+                  )}
+                />
                 <Pressable
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: form.useHomeAddress }}

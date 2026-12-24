@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 /**
  * Surface — an elevated container.
  *
@@ -66,7 +67,7 @@ export interface SurfaceProps
   padding?: 'none' | 'sm' | 'default' | 'lg';
 }
 
-export const Surface = forwardRef<View, SurfaceProps>(
+export const Surface = forwardRef<ViewRef, SurfaceProps>(
   ({ className, variant, padding, bordered, elevated, style, ...props }, ref) => (
     <View
       ref={ref}

@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { forwardRef, useEffect } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, } from "react-native-reanimated";
@@ -112,7 +113,7 @@ export interface CheckboxProps extends VariantProps<typeof checkboxVariants> {
     /** Classes for the description text, merged over the defaults. */
     descriptionClassName?: string;
 }
-export const Checkbox = forwardRef<View, CheckboxProps>(({ className, checked, onCheckedChange, indeterminate, disabled, label, labelClassName, description, descriptionClassName, variant, size = "md", }, ref) => {
+export const Checkbox = forwardRef<ViewRef, CheckboxProps>(({ className, checked, onCheckedChange, indeterminate, disabled, label, labelClassName, description, descriptionClassName, variant, size = "md", }, ref) => {
     // The dash and the tick share one fill, so the box is "on" for either —
     // what changes is the glyph, not whether the fill is shown.
     const on = checked || !!indeterminate;

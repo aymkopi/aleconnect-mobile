@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { useAppReducedMotion } from "@/hooks/use-app-reduced-motion";
 import { forwardRef, useEffect } from 'react';
 import { View, type LayoutChangeEvent, type ViewProps } from 'react-native';
@@ -172,7 +173,7 @@ function formatValue(
  * than springing to it, and the indeterminate bar pulses in place rather than
  * crossing the track.
  */
-export const Progress = forwardRef<View, ProgressProps>(
+export const Progress = forwardRef<ViewRef, ProgressProps>(
   (
     {
       className,

@@ -28,6 +28,12 @@ import {
   fetchComplaintReportPage,
 } from "@/services/reports";
 import { parseApiInstant } from "@/utils/manila-time";
+const manilaMonthYearFormatter = new Intl.DateTimeFormat("en-PH", {
+  timeZone: "Asia/Manila",
+  month: "long",
+  year: "numeric",
+});
+const ReportCardSeparator = () => <View style={{ height: 12 }} />;
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ArrowDownUp,
@@ -518,15 +524,11 @@ export default function AllReportsScreen() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: 24 }}
         ListHeaderComponent={header}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ItemSeparatorComponent={ReportCardSeparator}
         renderItem={({ item, index }) => {
           const instant = parseApiInstant(item.createdAt);
           const group = instant
-            ? new Intl.DateTimeFormat("en-PH", {
-                timeZone: "Asia/Manila",
-                month: "long",
-                year: "numeric",
-              }).format(instant)
+            ? manilaMonthYearFormatter.format(instant)
             : "Date unavailable";
           const before = index
             ? parseApiInstant(rows[index - 1].createdAt)

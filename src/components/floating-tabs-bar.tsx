@@ -3,7 +3,7 @@ import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { useGuestAccess } from "@/context/guest-access-context";
 import { View } from "react-native";
 
-export function FloatingTabsBar({ state, navigation }: BottomTabBarProps) {
+export function FloatingTabsBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { guest, requestSignIn } = useGuestAccess();
 
   return (
@@ -19,9 +19,9 @@ export function FloatingTabsBar({ state, navigation }: BottomTabBarProps) {
           }
 
           if (guest && route.name === "reports") { requestSignIn("/reports", "reports"); return false; }
-          const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+          const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
           if (event.defaultPrevented) return false;
-          navigation.navigate(route.name);
+          navigateToTab(route.key);
           return true;
         }}
       />

@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 /**
  * Rating — a row of stars you can read or set.
  *
@@ -194,7 +195,7 @@ function Star({
   );
 }
 
-export const Rating = forwardRef<View, RatingProps>(
+export const Rating = forwardRef<ViewRef, RatingProps>(
   (
     {
       className,

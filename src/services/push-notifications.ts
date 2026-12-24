@@ -239,7 +239,7 @@ export async function registerForPushNotificationsAsync(): Promise<
       message.includes("Default FirebaseApp is not initialized")
     ) {
       console.warn(
-        "Push` registration requires Android FCM setup (goog`le-services.json and a rebuilt app).",
+        "Push registration requires Android FCM setup (google-services.json and a rebuilt app).",
       );
       return null;
     }

@@ -32,7 +32,17 @@ export async function prepareEvidencePhoto(
     if (compressed.size <= evidenceMaxBytes) {
       if (destination.exists) destination.delete();
       await compressed.copy(destination);
+      try {
+        if (compressed.uri !== destination.uri && compressed.exists) compressed.delete();
+      } catch {
+        // Ignore temp file cleanup errors.
+      }
       return { id: photoId, uri: destination.uri, size: destination.size };
+    }
+    try {
+      if (compressed.exists) compressed.delete();
+    } catch {
+      // Ignore intermediate temp file cleanup errors.
     }
   }
 
@@ -49,6 +59,10 @@ export function deleteEvidencePhoto(uri: string) {
 }
 
 export function deleteReportEvidence(reportId: string) {
-  const directory = new Directory(Paths.document, "report-evidence", reportId);
-  if (directory.exists) directory.delete();
+  try {
+    const directory = new Directory(Paths.document, "report-evidence", reportId);
+    if (directory.exists) directory.delete();
+  } catch {
+    // Best-effort cleanup of local evidence cache after confirmed submission.
+  }
 }

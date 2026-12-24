@@ -23,7 +23,7 @@ type ConsumerLoginResponse = {
   user: AuthUser;
 };
 
-const loginRateLimitMaxAttempts = 100; //MAXIMUM NUMBER OF LOGIN ATTEMPTS ALLOWED WITHIN THE RATE LIMIT WINDOW
+const loginRateLimitMaxAttempts = 10; //MAXIMUM NUMBER OF LOGIN ATTEMPTS ALLOWED WITHIN THE RATE LIMIT WINDOW
 const loginRateLimitWindowMs = 5 * 60 * 1000; //RATE LIMIT WINDOW IN MILLISECONDS (5 MINUTES)
 const loginRateLimitKeyPrefix = "login_attempts_v1";
 

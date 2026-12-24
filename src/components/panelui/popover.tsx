@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { useAppReducedMotion } from "@/hooks/use-app-reduced-motion";
 /**
  * Popover — a panel anchored to the thing that opened it.
@@ -355,7 +356,7 @@ export interface PopoverTriggerProps {
  */
 function PopoverTrigger({ children }: PopoverTriggerProps) {
   const { open, setOpen, setTrigger, native } = usePopover('Popover.Trigger');
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewRef>(null);
 
   const measureThenToggle = (...args: unknown[]) => {
     if (isValidElement(children)) children.props.onPress?.(...args);

@@ -1,3 +1,4 @@
+import { createUuidV4, isUuid } from "../../utils/uuid.ts";
 import {normalizeServiceFeedback,type ServiceFeedback} from './service-feedback-contract.ts';
 export type TicketClosurePolicy={version:1;closesAt:string|null;cycleId:string|null;canRate:boolean};
 export type ConsumerUpdateKind = "consumer_update" | "resolution_confirmed" | "resolution_disputed";
@@ -6,7 +7,7 @@ export type ConsumerUpdatePayload = { kind: ConsumerUpdateKind; text: string; cy
 export type ConsumerUpdateReceipt = { mutationId: string; eventId: string; ticketId: string; acceptedAt: string; reviewVersion: number;imageUrls?:string[];conversation?:ConsumerExchange|null;resolutionCheck?:ConsumerUpdatesPage['resolutionCheck'] };
 export type ConsumerReportEvent = { id: string; kind: string; text: string; imageUrls: string[]; author: "ALECO" | "Consumer"; createdAt: string; reviewState: "pending" | "awaiting_superadmin" | "addressed" | null; reviewVersion: number };
 export type ConsumerUpdatesPage = { enabled: boolean; canWrite: boolean; events: ConsumerReportEvent[]; nextCursor: string | null; resolutionCheck: { cycleId: string; responseVersion: number; answer: "confirmed" | "still_exists" | null; reviewState: string | null } | null;closurePolicy?:TicketClosurePolicy|null;conversation?:ConsumerExchange|null;serviceFeedback?:ServiceFeedback|null;serviceFeedbackEnabled?:boolean;serviceFeedbackCanWrite?:boolean;canRate?:boolean };
-const uuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const uuid = isUuid;
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const version = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const instant = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -42,5 +43,5 @@ export function normalizeConsumerUpdateReceipt(value: unknown, mutationId: strin
 }
 export function createConsumerUpdateId() {
   // Retry identifiers are not authentication secrets; Hermes may lack Web Crypto.
-  return globalThis.crypto?.randomUUID?.() ?? "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => { const n = Math.floor(Math.random() * 16); return (char === "x" ? n : (n & 3) | 8).toString(16); });
+  return createUuidV4();
 }

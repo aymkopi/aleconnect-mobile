@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import ts from 'typescript';
-import { findDivergentState, getPayloadFromStateRoute } from '../node_modules/expo-router/build/global-state/stateUtils.js';
+import resolveDestPkg from '../node_modules/expo-router/build/global-state/resolveNavigationDestination.js';
+const { resolveNavigationDestination } = resolveDestPkg;
 import { StackRouter } from '../node_modules/expo-router/build/react-navigation/routers/StackRouter.js';
+import { TabRouter } from '../node_modules/expo-router/build/react-navigation/routers/TabRouter.js';
 
 const app = new URL('../src/app/', import.meta.url);
 async function routes(folder = app, parts = []) {
@@ -50,24 +52,49 @@ test('private native-stack pages retain mandatory-password redirect and the orig
 });
 
 const stack = StackRouter({});
+const tab = TabRouter({ initialRouteName: 'home' });
 const options = { routeParamList: {}, routeGetIdList: {} };
+const routeNode = {
+ type: 'layout',
+ route: '',
+ loadRoute: () => ({}),
+ children: [
+  {
+   type: 'layout',
+   route: '(tabs)',
+   loadRoute: () => ({}),
+   children: ['home','advisories','hotlines','reports','profile'].map(route => ({ type: 'route', route, loadRoute: () => ({}), children: [] })),
+  },
+  { type: 'layout', route: '(private)', loadRoute: () => ({}), children: [] },
+ ],
+};
 function rootState(withTabs = true) {
- const tabs = { key: 'tabs-retained', name: '(tabs)', state: { type: 'tab', key: 'main-tabs', index: 4,
-  routes: ['home','advisories','hotlines','reports','profile'].map(name => ({ name, key: `${name}-retained` })) } };
- const routes = [...(withTabs ? [tabs] : []), { key: 'private-page', name: '(private)' }];
- return { stale: false, type: 'stack', key: 'root', routeNames: ['(tabs)','(private)'], index: routes.length - 1, routes, preloadedRoutes: [] };
+ const tabs = { key: '(tabs):root-0', name: '(tabs)', state: { stale: false, type: 'tab', key: 'main-tabs', index: 4,
+  routeNames: ['home','advisories','hotlines','reports','profile'],
+  routes: ['home','advisories','hotlines','reports','profile'].map(name => ({ name, key: `${name}:root-0` })) } };
+ const routes = [...(withTabs ? [tabs] : []), { key: '(private):root-1', name: '(private)' }];
+ return { stale: false, type: 'stack', key: 'root', routeKeySeq: 2, routeNames: ['(tabs)','(private)'], index: routes.length - 1, routes, preloadedRoutes: [] };
 }
 function returnToMain(state, type, name, params = {}) {
- const destination = { routes: [{ name: '(tabs)', state: { routes: [{ name, params }] } }] };
- const { actionStateRoute, navigationState } = findDivergentState(destination, state);
- const payload = getPayloadFromStateRoute(actionStateRoute);
- return stack.getStateForAction(state, { type, target: navigationState.key,
-  payload: { name: payload.screen, params: payload.params } }, options);
+ const registry = new Map([
+  ['root', { type: 'stack', reduce: (s, a) => stack.getStateForAction(s, a, options) }],
+  ['main-tabs', { type: 'tab', reduce: (s, a) => tab.getStateForAction(s, a, options) }],
+ ]);
+ const action = resolveNavigationDestination({
+  targetState: { routes: [{ name: '(tabs)', state: { routes: [{ name, params }] } }] },
+  navigationState: state,
+  routeNode,
+  registry,
+  action: { type, payload: {} },
+ });
+ const result = stack.getStateForAction(state, action, options);
+ return result?.state ?? result;
 }
 
 test('Security Back reveals the original tabs without remounting other loaded pages', async () => {
  let state = rootState();
  const retained = state.routes[0];
+ const retainedTabKeys = retained.state.routes.map(route => route.key);
  const navigate = type => path => { state = returnToMain(state, type, path.slice(1)); };
  const jsx = (type, props) => ({ type, props });
  const mocks = {
@@ -80,19 +107,21 @@ test('Security Back reveals the original tabs without remounting other loaded pa
  new Function('require','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText)(id=>mocks[id]??{},exports);
  exports.default().props.children({ account: { sessionMode: 'identity' } }).props.onBack();
  assert.deepEqual(state.routes.map(route => route.key), [retained.key]);
- assert.equal(state.routes[0].state, retained.state);
- assert.equal(state.routes[0].params.screen, 'profile');
+ assert.deepEqual(state.routes[0].state.routes.map(route => route.key), retainedTabKeys);
+ assert.equal(state.routes[0].state.routes[state.routes[0].state.index].name, 'profile');
 });
 
 test('return-to-main keeps period parameters and supports a cold private deep link', () => {
  const original = rootState();
+ const originalTabKeys = original.routes[0].state.routes.map(route => route.key);
  const params = { period: 'custom', start: '2026-10-01', end: '2026-10-18' };
  const returned = returnToMain(original, 'POP_TO', 'reports', params);
  assert.equal(returned.routes.length, 1);
- assert.equal(returned.routes[0].state, original.routes[0].state);
- assert.equal(returned.routes[0].params.screen, 'reports');
- assert.deepEqual(returned.routes[0].params.params, params);
+ assert.deepEqual(returned.routes[0].state.routes.map(route => route.key), originalTabKeys);
+ const activeReportTab = returned.routes[0].state.routes[returned.routes[0].state.index];
+ assert.equal(activeReportTab.name, 'reports');
+ assert.deepEqual(activeReportTab.params, params);
  const cold = returnToMain(rootState(false), 'POP_TO', 'reports');
  assert.deepEqual(cold.routes.map(route => route.name), ['(tabs)']);
- assert.equal(cold.routes[0].params.screen, 'reports');
+ assert.equal(cold.routes[0].state.routes[cold.routes[0].state.index].name, 'reports');
 });

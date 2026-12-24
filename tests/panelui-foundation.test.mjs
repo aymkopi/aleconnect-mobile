@@ -40,6 +40,7 @@ test("mandatory password setup blocks all main destinations, including direct li
       jsx: (type, props) => ({ type, props }),
       jsxs: (type, props) => ({ type, props }),
     },
+    "@/i18n/locale-context": { useLocale: () => ({ t: (key) => key }) },
     "expo-router": { Tabs, Redirect, usePathname: () => pathname },
     "@/features/auth/auth-state": { authReturnRoute },
     "@/components/floating-tabs-bar": { FloatingTabsBar: () => null },

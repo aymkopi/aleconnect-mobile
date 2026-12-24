@@ -162,7 +162,7 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
       await apiRequest<{ success: boolean }>(
         "/api/auth/sign-out",
         { method: "POST" },
-        { authToken: token },
+        { authToken: token, timeoutMs: 5_000 },
       ).catch(() => null);
     }
     if (tokenRevision !== getAuthTokenRevision()) return;
@@ -183,6 +183,18 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
       // Clear local state immediately so protected screens fall back to sign-in.
       authGeneration.current += 1;
       void clearCachedSession();
+      void AsyncStorage.getAllKeys()
+        .then((keys) => {
+          const scoped = keys.filter(
+            (key) =>
+              key.startsWith("report_list_cache_v1:") ||
+              key.startsWith("active_advisories_cache_v2:") ||
+              key.startsWith("public_updates_cache_v1:") ||
+              key.startsWith("notification_list_cache_v3:"),
+          );
+          if (scoped.length) return AsyncStorage.multiRemove(scoped);
+        })
+        .catch(() => undefined);
       setSession(null);
       setIsLoading(false);
     });

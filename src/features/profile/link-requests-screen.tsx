@@ -2,6 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { type Href, useRouter, useLocalSearchParams } from "expo-router";
 import { Button } from "@/components/panelui/button";
+import { formatManilaDateTime } from "@/utils/manila-time";
 import { Text } from "@/components/panelui/text";
 import { DataState, DataNotice } from "@/components/data-state";
 import { ReportPage } from "@/features/reports/components/report-page";
@@ -88,17 +89,17 @@ function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: 
                 <View className="gap-3 rounded-xl bg-card p-4">
                   <DetailRow
                     label="Requested account"
-                    value={"ALECO ••" + request.accountNumber.slice(-4)}
+                    value={"ALECO ••" + (request.accountNumber ? request.accountNumber.slice(-4) : "----")}
                   />
                   <DetailRow label="Registered name" value={request.registeredName} />
                   <DetailRow
                     label="Submitted"
-                    value={new Date(request.createdAt).toLocaleString("en-PH")}
+                    value={formatManilaDateTime(request.createdAt)}
                   />
                   {request.decidedAt ? (
                     <DetailRow
                       label="Updated"
-                      value={new Date(request.decidedAt).toLocaleString("en-PH")}
+                      value={formatManilaDateTime(request.decidedAt)}
                     />
                   ) : null}
                 </View>
@@ -136,15 +137,15 @@ function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: 
                     {consumerAccountLinkRequestStatusLabel(r.status, r.isCurrentLink)}
                   </Text>
                   <Text size="sm" weight="medium">{r.registeredName}</Text>
-                  <Text size="xs" muted>ALECO ••{r.accountNumber.slice(-4)}</Text>
+                  <Text size="xs" muted>ALECO ••{r.accountNumber ? r.accountNumber.slice(-4) : "----"}</Text>
                   <Text size="xs" muted>
-                    Sent {new Date(r.createdAt).toLocaleDateString("en-PH")}
+                    Sent {formatManilaDateTime(r.createdAt)}
                   </Text>
                   <Button
                     variant="outline"
                     size="sm"
                     accessibilityLabel={
-                      "View request for account ending " + r.accountNumber.slice(-4)
+                      "View request for account ending " + (r.accountNumber ? r.accountNumber.slice(-4) : "unknown")
                     }
                     onPress={() => setSelected(r.requestId)}
                   >

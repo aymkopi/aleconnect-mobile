@@ -158,13 +158,13 @@ export function validateReportForm(
   if (category?.requiresDescription && !categoryDescription) {
     errors.categoryDescription = "Describe the category-specific concern.";
   } else if (form.categoryDescription.length > reportLimits.description) {
-    errors.categoryDescription = `Keep this under ${reportLimits.description.toLocaleString()} characters.`;
+    errors.categoryDescription = `Keep this to ${reportLimits.description.toLocaleString()} characters or fewer.`;
   }
 
   if (type?.requiresDescription && !typeDescription) {
     errors.typeDescription = "Describe the report type-specific concern.";
   } else if (form.typeDescription.length > reportLimits.description) {
-    errors.typeDescription = `Keep this under ${reportLimits.description.toLocaleString()} characters.`;
+    errors.typeDescription = `Keep this to ${reportLimits.description.toLocaleString()} characters or fewer.`;
   }
 
   if (type?.requiresKwhmTransfer) {
@@ -183,13 +183,13 @@ export function validateReportForm(
     }
   }
   if (currentRegisteredName.length > reportLimits.registeredName) {
-    errors.currentRegisteredName = `Keep this under ${reportLimits.registeredName} characters.`;
+    errors.currentRegisteredName = `Keep this to ${reportLimits.registeredName} characters or fewer.`;
   }
   if (requestedRegisteredName.length > reportLimits.registeredName) {
-    errors.requestedRegisteredName = `Keep this under ${reportLimits.registeredName} characters.`;
+    errors.requestedRegisteredName = `Keep this to ${reportLimits.registeredName} characters or fewer.`;
   }
   if (form.desiredAction.length > reportLimits.actionDesired) {
-    errors.desiredAction = `Keep this under ${reportLimits.actionDesired.toLocaleString()} characters.`;
+    errors.desiredAction = `Keep this to ${reportLimits.actionDesired.toLocaleString()} characters or fewer.`;
   }
 
   const readyEvidence = form.photoUploads.filter(

@@ -57,11 +57,13 @@ export function mergeNotificationPages(before: MobileNotificationsResponse, next
   return { ...next, notifications: [...new Map([...before.notifications, ...next.notifications].map((item) => [item.id, item])).values()] };
 }
 
+const MAX_NOTIFICATION_SCAN_PAGES = 5;
+
 export async function findOwnNotification(id: string, read: (cursor: string | null) => Promise<MobileNotificationsResponse>, isCurrent: () => boolean) {
   if (!id) return { item: null, isStale: false };
   let cursor: string | null = null;
   const seen = new Set<string>();
-  while (isCurrent()) {
+  for (let pageCount = 0; pageCount < MAX_NOTIFICATION_SCAN_PAGES && isCurrent(); pageCount += 1) {
     const page = await read(cursor);
     if (!isCurrent()) return { item: null, isStale: false };
     const item = page.notifications.find((row) => row.id === id);

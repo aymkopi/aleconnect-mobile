@@ -1,3 +1,4 @@
+import type { ViewRef } from '@/components/panelui/refs';
 import { Children, cloneElement, forwardRef, isValidElement, useState, type ReactElement, type ReactNode, } from "react";
 import { Image, View, type ImageProps, type ImageSourcePropType, type ViewProps, } from "react-native";
 import { tv, type VariantProps } from "tailwind-variants";
@@ -46,7 +47,7 @@ export interface AvatarProps extends ViewProps, VariantProps<typeof avatarVarian
     fallback?: string;
     imageProps?: Omit<ImageProps, "source">;
 }
-const AvatarRoot = forwardRef<View, AvatarProps>(({ className, size, source, fallback, imageProps, children, ...props }, ref) => {
+const AvatarRoot = forwardRef<ViewRef, AvatarProps>(({ className, size, source, fallback, imageProps, children, ...props }, ref) => {
     const [failedSource, setFailedSource] = useState<string>();
     const { root, image, fallback: fallbackSlot } = avatarVariants({ size });
     const sourceIdentity = avatarSourceIdentity(source);
@@ -82,7 +83,7 @@ export interface AvatarBadgeProps extends ViewProps {
  * The ring is `border-background` so the badge separates from the image
  * whatever surface the avatar sits on.
  */
-const AvatarBadge = forwardRef<View, AvatarBadgeProps>(({ className, children, ...props }, ref) => (<View ref={ref} className={cn("absolute -end-1 -top-1 rounded-full", className)} {...props}>
+const AvatarBadge = forwardRef<ViewRef, AvatarBadgeProps>(({ className, children, ...props }, ref) => (<View ref={ref} className={cn("absolute -end-1 -top-1 rounded-full", className)} {...props}>
       {textChildren(children)}
     </View>));
 AvatarBadge.displayName = "Avatar.Badge";
@@ -125,7 +126,7 @@ export interface AvatarGroupProps extends ViewProps {
  * </Avatar.Group>
  * ```
  */
-const AvatarGroup = forwardRef<View, AvatarGroupProps>(({ className, size = "md", max, total, overlap, children, ...props }, ref) => {
+const AvatarGroup = forwardRef<ViewRef, AvatarGroupProps>(({ className, size = "md", max, total, overlap, children, ...props }, ref) => {
     const faces = Children.toArray(children).filter(isValidElement) as ReactElement<AvatarProps>[];
     const { visible, overflow } = avatarGroupCount(faces.length, max, total);
     const slide = avatarGroupOverlap(size, overlap);

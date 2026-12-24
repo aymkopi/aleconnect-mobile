@@ -1,3 +1,4 @@
+import type { ScrollViewRef } from '@/components/panelui/refs';
 import { useAppReducedMotion } from "@/hooks/use-app-reduced-motion";
 /**
  * Tabs — segmented navigation between panels.
@@ -742,7 +743,7 @@ function scrollTarget(layout: TabLayout | undefined): number | null {
 function TabsList({ className, scrollable = false, children, ...props }: TabsListProps) {
     const { variant, value, layouts } = useTabs("Tabs.List");
     const { list } = tabsVariants({ variant });
-    const scroller = useRef<ScrollView>(null);
+    const scroller = useRef<ScrollViewRef>(null);
     /*
      * Where the row should be, kept as a ref rather than only applied once.
      *

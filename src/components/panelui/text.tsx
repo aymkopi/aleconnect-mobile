@@ -1,9 +1,9 @@
 import { Children, forwardRef, type ReactElement, type ReactNode } from "react";
 import {
   Text as RNText,
-  type Text as RNTextType,
   type TextProps as RNTextProps,
 } from "react-native";
+import type { TextRef } from "@/components/panelui/refs";
 import { tv, type VariantProps } from "tailwind-variants";
 import { useDirection } from "@/hooks/use-direction";
 
@@ -40,7 +40,7 @@ export interface TextProps
   className?: string;
 }
 
-export const Text = forwardRef<RNTextType, TextProps>(
+export const Text = forwardRef<TextRef, TextProps>(
   ({ className, size, weight, muted, style, ...props }, ref) => {
     /*
      * `direction` is a Yoga *layout* property, and React Native resolves a

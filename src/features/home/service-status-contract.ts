@@ -1,3 +1,4 @@
+import { UUID_PATTERN } from "../../utils/uuid.ts";
 export type OutageItem = {
   outageDate?:string;expiresAt?:string|null;
   advisoryId: string; occurrenceId: string | null; controlNumber: string; title: string; note: string;
@@ -7,7 +8,7 @@ export type OutageItem = {
 export type ServiceStatus = { enabled: false } | { enabled: true; version: 1; serviceAccountId: string; asOf: string; matchState: "matched" | "no_confirmed_match" | "coverage_unknown"; multipleFeeders: boolean; hasMore: boolean; canAcknowledge: boolean; items: OutageItem[]; isStale?: boolean };
 export type OutageScope = { principalId: string; identityUserId: string; accessRevision: number; serviceAccountId: string };
 export type OutageReceipt = { mutationId: string; acknowledgementId: string; advisoryId: string; occurrenceId: string | null; serviceAccountId: string; acceptedAt: string };
-export const outageUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const outageUuid = UUID_PATTERN;
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const instant = (value: unknown): value is string => typeof value === "string" && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
 export function serviceStatusScopeKey(scope: OutageScope) { return [scope.principalId, scope.identityUserId, scope.accessRevision, scope.serviceAccountId].map(value => encodeURIComponent(String(value))).join(":"); }

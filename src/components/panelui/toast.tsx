@@ -609,7 +609,7 @@ export function ToastViewport() {
       else toastStore.resumeTimers();
     };
 
-    syncTimers(AppState.currentState);
+    syncTimers((AppState.currentState ?? 'active') as AppStateStatus);
     const subscription = AppState.addEventListener('change', syncTimers);
     return () => {
       subscription.remove();

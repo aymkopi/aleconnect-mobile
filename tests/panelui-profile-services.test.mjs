@@ -16,6 +16,9 @@ async function load(path, modules, extras = {}) {
       return modules[id];
     },
     URLSearchParams,
+    AbortController,
+    setTimeout,
+    clearTimeout,
     Date,
     JSON,
     ...extras,

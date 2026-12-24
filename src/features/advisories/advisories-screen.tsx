@@ -20,6 +20,7 @@ import { matchesUpdate, updateRoute } from "./presentation";
 import { PublisherCard } from "./publisher-card";
 import { useUpdateFeed } from "./use-update-feed";
 const CARD_GAP = 12;
+const CardSeparator = () => <View style={{ height: CARD_GAP }} />;
 
 export default function AdvisoriesScreen() {
   const insets = useSafeAreaInsets(),
@@ -53,14 +54,14 @@ export default function AdvisoriesScreen() {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         data={stories}
-        keyExtractor={(item) => item.kind + item.id}
+        keyExtractor={(item) => `${item.kind}:${item.id}`}
         renderItem={({ item }) => (
           <PublisherCard
             item={item}
             onPress={() => router.push(updateRoute(item))}
           />
         )}
-        ItemSeparatorComponent={() => <View style={{ height: CARD_GAP }} />}
+        ItemSeparatorComponent={CardSeparator}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 8,
