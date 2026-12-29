@@ -14,7 +14,7 @@ test("MapLibre module and style loading use one shared runtime", async () => {
   ]);
 
   assert.match(runtime, /mapModulePromise \?\?=/);
-  assert.match(runtime, /styles\/map-bright\.json\?v=2/);
+  assert.match(runtime, /styles\/map-light\.json\?v=2/);
   assert.match(runtime, /MAP_LOAD_TIMEOUT_MS/);
   assert.doesNotMatch(route, /import\("@maplibre\/maplibre-react-native"\)/);
   assert.doesNotMatch(picker, /import\("@maplibre\/maplibre-react-native"\)/);

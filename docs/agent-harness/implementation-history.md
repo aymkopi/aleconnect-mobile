@@ -1321,3 +1321,10 @@ Remaining: Staff SQL/transaction tests use mocks, so a disposable database rehea
 - Verification: `tests/auth-token-race.test.mjs` and `tests/report-mobile-contract.test.mjs` (13/13), `npm run harness:check`, `npx tsc --noEmit`, and `git diff --check` pass.
 - Remaining risks: native Android/iOS acceptance remains separate.
 - Next: confirm the triggered Mobile `Android Alpha Release` workflow passes.
+
+## Move map style asset origin to staff.aleconnect.app/styles/map-light.json (2026-12-29)
+
+- Scope: updated `aleconnectAssetBaseUrl` in `src/constants/api.ts` from `aleconnect.app` to `staff.aleconnect.app`, updated `MAP_STYLE_URL` in `src/features/maps/map-runtime.ts` from removed `map-bright.json?v=2` to live `map-light.json?v=2`, updated `ConsumerOfflineMaps.podspec` homepage, and aligned `tests/map-style-origin.test.mjs` and `tests/map-runtime.test.mjs`.
+- Verification: focused map tests, `npm run harness:check`, `npx tsc --noEmit`, and `git diff --check` pending/run below.
+- Remaining risks: physical-device offline map download acceptance remains separate.
+- Next: verify `Android Alpha Release` build passes after push and detach apex/`www` domains in Cloudflare Dashboard.

@@ -19,5 +19,5 @@ export const aleconnectApiBaseUrl = resolvedApiBaseUrl.replace(/\/$/, "");
 
 export const aleconnectAssetBaseUrl = aleconnectApiBaseUrl.replace(
   "://api.aleconnect.app",
-  "://aleconnect.app",
+  "://staff.aleconnect.app",
 );

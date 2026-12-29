@@ -12,10 +12,10 @@ test("MapLibre loads static styles from the Pages origin in production", async (
     "utf8",
   );
 
-  assert.match(apiSource, /":\/\/api\.aleconnect\.app",\s*"\:\/\/aleconnect\.app"/);
+  assert.match(apiSource, /":\/\/api\.aleconnect\.app",\s*"\:\/\/staff\.aleconnect\.app"/);
   assert.match(
     mapRuntimeSource,
-    /`\$\{aleconnectAssetBaseUrl\}\/styles\/map-bright\.json\?v=2`/,
+    /`\$\{aleconnectAssetBaseUrl\}\/styles\/map-light\.json\?v=2`/,
   );
   assert.doesNotMatch(mapRuntimeSource, /aleconnectApiBaseUrl/);
 });

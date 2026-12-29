@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description = s.summary
   s.license = { :type => 'MIT' }
   s.author = 'ALEConnect'
-  s.homepage = 'https://aleconnect.app'
+  s.homepage = 'https://staff.aleconnect.app'
   s.platforms = { :ios => '16.0' }
   s.source = { :git => '' }
   s.static_framework = true
