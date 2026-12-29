@@ -8,8 +8,13 @@ export type SavedReportDraft = {
   readonly desiredAction?: string;
   readonly purok?: string;
   readonly landmark?: string;
+  readonly municipalityCode?: string;
+  readonly barangayPsgc?: string;
   readonly latitude?: number;
   readonly longitude?: number;
+  readonly locationVerified?: boolean;
+  readonly serviceRequestKind?: string;
+  readonly requestedServiceDate?: string;
   readonly savedAt: string;
 };
 

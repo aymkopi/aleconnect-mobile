@@ -67,23 +67,19 @@ type ComplaintMetaCache = {
 
 type StoredComplaintReportPage = {
   fetchedAt: number;
-  value: Report[] | ComplaintReportPage;
+  value: ComplaintReportPage;
 };
 
 function complaintReportStorageKey(userId: string) {
-  return `report_list_cache_v1:${userId}`;
+  return `report_list_cache_v2:${userId}`;
 }
 
 function normalizeStoredComplaintReportPage(
-  value: Report[] | ComplaintReportPage,
+  value: ComplaintReportPage,
 ): ComplaintReportPage {
-  const page = Array.isArray(value)
-    ? { reports: value, nextCursor: null }
-    : value;
-
   return {
-    ...page,
-    reports: page.reports.map(normalizeReportListItem),
+    ...value,
+    reports: value.reports.map(normalizeReportListItem),
   };
 }
 

@@ -153,6 +153,27 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
     [],
   );
 
+  const clearConsumerScopedCaches = useCallback(() => {
+    void AsyncStorage.getAllKeys()
+      .then((keys) => {
+        const scoped = keys.filter(
+          (key) =>
+            key.startsWith("report_list_cache_v1:") ||
+            key.startsWith("report_list_cache_v2:") ||
+            key.startsWith("active_advisories_cache_v2:") ||
+            key.startsWith("public_updates_cache_v1:") ||
+            key.startsWith("notification_list_cache_v3:") ||
+            key.startsWith("notification_settings_cache_v1:") ||
+            key.startsWith("account_outage_status_v1:") ||
+            key.startsWith("report_status_event_markers_v1:") ||
+            key.startsWith("consumer_update_heads_v1") ||
+            key.startsWith("report_autosave_draft_v1:"),
+        );
+        if (scoped.length) return AsyncStorage.multiRemove(scoped);
+      })
+      .catch(() => undefined);
+  }, []);
+
   const signOut = useCallback(async () => {
     authGeneration.current += 1;
     const tokenRevision = getAuthTokenRevision();
@@ -169,9 +190,10 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
     await clearAuthToken();
     if (tokenRevision + 1 !== getAuthTokenRevision()) return;
     await clearCachedSession();
+    clearConsumerScopedCaches();
     if (tokenRevision + 1 !== getAuthTokenRevision()) return;
     setSession(null);
-  }, []);
+  }, [clearConsumerScopedCaches]);
 
   useEffect(() => {
     void refreshSession();
@@ -183,22 +205,11 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
       // Clear local state immediately so protected screens fall back to sign-in.
       authGeneration.current += 1;
       void clearCachedSession();
-      void AsyncStorage.getAllKeys()
-        .then((keys) => {
-          const scoped = keys.filter(
-            (key) =>
-              key.startsWith("report_list_cache_v1:") ||
-              key.startsWith("active_advisories_cache_v2:") ||
-              key.startsWith("public_updates_cache_v1:") ||
-              key.startsWith("notification_list_cache_v3:"),
-          );
-          if (scoped.length) return AsyncStorage.multiRemove(scoped);
-        })
-        .catch(() => undefined);
+      clearConsumerScopedCaches();
       setSession(null);
       setIsLoading(false);
     });
-  }, []);
+  }, [clearConsumerScopedCaches]);
 
   const value = useMemo(
     () => ({ session, isLoading, refreshSession, signOut }),

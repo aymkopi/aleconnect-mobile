@@ -7,11 +7,11 @@ import type {
 
 import { serviceRequestDateError } from "../services/service-request-contract.ts";
 export const reportLimits = {
-  purok: 20,
-  landmark: 20,
-  description: 100,
-  actionDesired: 100,
-  registeredName: 160,
+  purok: 50,
+  landmark: 255,
+  description: 255,
+  actionDesired: 255,
+  registeredName: 100,
   evidenceMin: 1,
   evidenceMax: 3,
   evidenceMaxBytes: 5_000_000,

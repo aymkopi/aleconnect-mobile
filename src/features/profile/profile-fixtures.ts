@@ -62,9 +62,6 @@ export const profileFixtureSettings: NotificationSettingsResult = {
     { serviceAccountId: "fixture-home", barangayPsgc: "fixture-rawis", feeders: [{ id: "bitano-1", name: "Bitano Feeder 1" }] },
     { serviceAccountId: "fixture-family", barangayPsgc: "fixture-bigaa", feeders: [] },
   ],
-  selectedSubstationIds: [],
-  selectedFeederIds: [],
-  substations: [],
   isStale: false,
 };
 export const profileFixtureRequests: AccountLinkRequest[] = [

@@ -142,14 +142,15 @@ export default function NewReportScreen() {
   const [selectedAccount, setSelectedAccount] = useState<string | null>(null),
     [scope, setScope] = useState<ReportDraftScope | null>(null);
   const hydratedDraftKeyRef = useRef<string | null>(null);
+  const draftAccountId = selectedAccount ?? selectedServiceAccountId ?? accountContext?.defaultServiceAccountId ?? session?.user.id ?? null;
   useEffect(() => {
     const identityUserId = accountContext?.identityUserId ?? session?.user.id;
-    if (fixtures || !identityUserId || !selectedAccount) return;
-    const draftKey = `${identityUserId}:${selectedAccount}`;
+    if (fixtures || !identityUserId || !draftAccountId) return;
+    const draftKey = `${identityUserId}:${draftAccountId}`;
     if (hydratedDraftKeyRef.current === draftKey) return;
     hydratedDraftKeyRef.current = draftKey;
     let active = true;
-    void loadReportDraft(identityUserId, selectedAccount).then((saved) => {
+    void loadReportDraft(identityUserId, draftAccountId).then((saved) => {
       if (!active || !saved) return;
       setForm((current) =>
         draftHasContent(current)
@@ -161,27 +162,43 @@ export default function NewReportScreen() {
               ...(saved.categoryDescription ? { categoryDescription: saved.categoryDescription } : {}),
               ...(saved.typeDescription ? { typeDescription: saved.typeDescription } : {}),
               ...(saved.desiredAction ? { desiredAction: saved.desiredAction } : {}),
+              ...(saved.purok ? { purok: saved.purok } : {}),
               ...(saved.landmark ? { landmark: saved.landmark } : {}),
+              ...(saved.municipalityCode ? { municipalityCode: saved.municipalityCode } : {}),
+              ...(saved.barangayPsgc ? { barangayPsgc: saved.barangayPsgc } : {}),
+              ...(typeof saved.latitude === "number" && Number.isFinite(saved.latitude) ? { latitude: saved.latitude } : {}),
+              ...(typeof saved.longitude === "number" && Number.isFinite(saved.longitude) ? { longitude: saved.longitude } : {}),
+              ...(typeof saved.locationVerified === "boolean" ? { locationVerified: saved.locationVerified } : {}),
+              ...(saved.serviceRequestKind ? { serviceRequestKind: saved.serviceRequestKind as ComplaintFormState["serviceRequestKind"] } : {}),
+              ...(saved.requestedServiceDate ? { requestedServiceDate: saved.requestedServiceDate } : {}),
             },
       );
     }).catch(() => undefined);
     return () => { active = false; };
-  }, [accountContext?.identityUserId, fixtures, selectedAccount, session?.user.id]);
+  }, [accountContext?.identityUserId, draftAccountId, fixtures, session?.user.id]);
   useEffect(() => {
     const identityUserId = accountContext?.identityUserId ?? session?.user.id;
-    if (fixtures || !identityUserId || !selectedAccount || !draftHasContent(form)) return;
+    if (fixtures || !identityUserId || !draftAccountId || !draftHasContent(form)) return;
     const timer = setTimeout(() => {
-      void saveReportDraft(identityUserId, selectedAccount, {
+      void saveReportDraft(identityUserId, draftAccountId, {
         categoryId: form.categoryId || undefined,
         typeId: form.typeId || undefined,
         categoryDescription: form.categoryDescription || undefined,
         typeDescription: form.typeDescription || undefined,
         desiredAction: form.desiredAction || undefined,
+        purok: form.purok || undefined,
         landmark: form.landmark || undefined,
+        municipalityCode: form.municipalityCode || undefined,
+        barangayPsgc: form.barangayPsgc || undefined,
+        latitude: typeof form.latitude === "number" && Number.isFinite(form.latitude) ? form.latitude : undefined,
+        longitude: typeof form.longitude === "number" && Number.isFinite(form.longitude) ? form.longitude : undefined,
+        locationVerified: form.locationVerified ? true : undefined,
+        serviceRequestKind: form.serviceRequestKind || undefined,
+        requestedServiceDate: form.requestedServiceDate || undefined,
       }).catch(() => undefined);
     }, 600);
     return () => clearTimeout(timer);
-  }, [accountContext?.identityUserId, fixtures, form, selectedAccount, session?.user.id]);
+  }, [accountContext?.identityUserId, draftAccountId, fixtures, form, session?.user.id]);
   useEffect(() => {
     const selected = selectServiceRequest(meta.serviceRequestKinds ?? [], requestedServiceKind);
     const key = `${selectedAccount}:${requestedServiceKind}`;
@@ -216,9 +233,9 @@ export default function NewReportScreen() {
     } | null>(null);
   useEffect(() => {
     const identityUserId = accountContext?.identityUserId ?? session?.user.id;
-    if (fixtures || !receipt || !identityUserId || !selectedAccount) return;
-    void clearReportDraft(identityUserId, selectedAccount);
-  }, [accountContext?.identityUserId, fixtures, receipt, selectedAccount, session?.user.id]);
+    if (fixtures || !receipt || !identityUserId || !draftAccountId) return;
+    void clearReportDraft(identityUserId, draftAccountId);
+  }, [accountContext?.identityUserId, draftAccountId, fixtures, receipt, session?.user.id]);
   const reportId = useRef(createLocalReportId()),
     leaving = useRef(false),
     mounted = useRef(true),

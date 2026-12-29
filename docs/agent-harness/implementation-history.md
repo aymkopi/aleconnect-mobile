@@ -1307,3 +1307,10 @@ Remaining: Staff SQL/transaction tests use mocks, so a disposable database rehea
 - Verification: Staff projection, rollback and idempotent replay passed on disposable MySQL; existing Mobile reader checks cover explicit, absent and null fields.
 - Remaining risks: the new Staff API is not deployed and native acceptance remains open.
 - Next: verify Staff deployment before distributing the dependent Mobile client.
+
+## Operational audit fixes and safe legacy cleanup (2026-12-29)
+
+- Scope: aligned `reportLimits` to server limits; broadened draft autosave to single-account/default users and persisted location/service-request fields; scoped report-status push sync cache keys and detail fetches when `serviceAccountId`/`accessRevision` are present; cleared consumer-scoped caches (incl. `report_list_cache_v2:`, `consumer_update_heads_v1*`, `report_autosave_draft_v1:`, `notification_settings_cache_v1:`, `account_outage_status_v1:`, `report_status_event_markers_v1:`) on sign-out and 401; pruned expired/future cached advisories; neutralized 401 copy; removed unused `AuthUser.expoNotificationToken`, retired `selectedSubstationIds`/`selectedFeederIds`/`substations` fields, dead `explore` and `services/payment/*` routes, and bumped `report_list_cache_v1:` -> `v2:` dropping the `Report[]` array branch; updated internal `/report/[id]` callers to `/reports/[id]`. Kept account-number login, email verification bypass, `legacyUpgraded`/`receiptUncertain` heuristics, and old-server fallbacks intact.
+- Verification: `npx tsc --noEmit`, `git diff --check`, and 14 targeted test suites passed (`84/84`).
+- Remaining risks: native Android/iOS acceptance and Phase 4 contract cleanups (after Staff DB backfill and min app version gate) remain open.
+- Next: verify Staff API deployment before cutting the next dependent Mobile release.

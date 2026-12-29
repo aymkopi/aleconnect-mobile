@@ -9,7 +9,7 @@ test("ticket push data resolves a report ID only for ticket context", async () =
   assert.equal(ticketIdFromPushData({ context: "advisory", entityId: "ticket-3" }), null);
   assert.deepEqual(
     notificationDestinationFromNotification({ ticketId: "ticket-1", entityType: "ticket", entityId: "internal" }),
-    { pathname: "/report/[id]", params: { id: "ticket-1", focus: "notification" } },
+    { pathname: "/reports/[id]", params: { id: "ticket-1", focus: "notification" } },
   );
   assert.deepEqual(
     notificationDestinationFromNotification({ ticketId: null, entityType: "advisory", entityId: "advisory-1" }),

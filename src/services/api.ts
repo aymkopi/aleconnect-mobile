@@ -16,7 +16,7 @@ const authTokenKey = "aleconnect_auth_token_v1";
 const defaultRequestTimeoutMs = 30_000;
 const forcedLogoutReasonKey = "aleconnect_forced_logout_reason_v1";
 const forcedLogoutMessage =
-  "You have been logged out because your account was accessed from another device.";
+  "Your session has ended. Please sign in again.";
 const authInvalidatedListeners = new Set<(reason: string) => void>();
 let authTokenRevision = 0;
 let tokenWrite = Promise.resolve();
@@ -51,7 +51,6 @@ export type AuthUser = {
   readonly username: string | null;
   readonly role: "consumer";
   readonly mustChangePassword?: boolean;
-  readonly expoNotificationToken?: string | null;
   readonly identityUserId?: string;
   readonly sessionMode?: "legacy" | "identity";
   readonly authorizedServiceAccountIds?: readonly string[];

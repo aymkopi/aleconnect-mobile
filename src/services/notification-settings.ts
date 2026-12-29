@@ -9,12 +9,6 @@ export type NotificationFeeder = {
   readonly name: string;
 };
 
-export type NotificationSubstation = {
-  readonly id: string;
-  readonly name: string;
-  readonly feeders: NotificationFeeder[];
-};
-
 export type NotificationPreferences = {
   readonly receivePushNotifications: boolean;
   readonly receiveAdvisories: boolean;
@@ -28,9 +22,6 @@ export type NotificationSettings = {
     readonly feeders: NotificationFeeder[];
   }[];
   readonly preferences: NotificationPreferences;
-  readonly selectedSubstationIds: string[];
-  readonly selectedFeederIds: string[];
-  readonly substations: NotificationSubstation[];
 };
 
 export type NotificationSettingsResult = NotificationSettings & {

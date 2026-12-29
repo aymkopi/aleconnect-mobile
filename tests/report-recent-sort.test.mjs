@@ -68,7 +68,7 @@ test("an accepted same-status push clears an older status date until authoritati
   const h = await service(async () => ({ ...page, reports: [{ ...report, statusChangedAt: "2026-10-01T00:00:00Z" }] }));
   await h.fetchComplaintReportPage(scope);
   const key = [...h.storage.keys()][0];
-  const owner = key.replace("report_list_cache_v1:", "");
+  const owner = key.replace("report_list_cache_v2:", "");
   assert.equal(await h.projectComplaintReportStatus({ userId: owner, ticketId: report.id, status: report.status }), true);
   const stored = JSON.parse(h.storage.get(key));
   assert.equal(stored.value.reports[0].statusChangedAt, null);

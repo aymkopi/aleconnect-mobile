@@ -153,7 +153,7 @@ function PushTokenBridge() {
         const reportUpdate = consumerReportUpdatePushFromData(data);
         const ticket = ticketStatusChangedEventFromPushData(data) ?? reportUpdate;
         router.push({
-          pathname: reportUpdate?.pathname ?? "/report/[id]",
+          pathname: reportUpdate?.pathname ?? "/reports/[id]",
           params: {
             id: ticketId,
             focus: "notification",

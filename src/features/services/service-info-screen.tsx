@@ -1,4 +1,4 @@
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { fetchComplaintMeta } from "@/services/reports";
 import { normalizeServiceRequestKinds, selectServiceRequest, type ServiceRequestKindMetadata } from "./service-request-contract";
@@ -75,8 +75,6 @@ export function ConnectionScreen() {
     <Text muted size="xs">Opens ALECO’s official website in your browser.</Text>
   </ReportPage>;
 }
-export function PaymentsScreen() { return <Redirect href="/services" />; }
-export function PaymentChannelScreen() { return <Redirect href="/services" />; }
 export function ServiceRequestScreen() {
   const router = useRouter(),
     { kind } = useLocalSearchParams<{ kind: string }>();

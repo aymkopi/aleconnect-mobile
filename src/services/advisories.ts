@@ -130,10 +130,18 @@ async function readCache(scope: AdvisoryScope, limit: number, allowStale = false
     const maxAge = allowStale ? staleTtlMs : cacheTtlMs;
     if (cachedLimit < limit || age > maxAge) return null;
     const value = normalizeMobileAdvisoryPage(cached.value);
+    const now = Date.now();
+    const currentAdvisories = value.advisories.filter((advisory) => {
+      const expiresMs = advisory.expiresAt ? Date.parse(advisory.expiresAt) : NaN;
+      const effectiveMs = advisory.effectiveAt ? Date.parse(advisory.effectiveAt) : NaN;
+      if (Number.isFinite(expiresMs) && expiresMs <= now) return false;
+      if (Number.isFinite(effectiveMs) && effectiveMs > now) return false;
+      return true;
+    });
 
     return {
       ...value,
-      advisories: value.advisories.slice(0, limit),
+      advisories: currentAdvisories.slice(0, limit),
       isStale: allowStale && age > cacheTtlMs,
     };
   } catch {

@@ -59,7 +59,16 @@ async function readCache(scope: AdvisoryScope, limit: number, allowStale = false
     const age = Date.now() - Number(cached.fetchedAt);
     if (age > (allowStale ? staleTtlMs : cacheTtlMs)) return null;
     const value = normalizePage(cached.value);
-    return { ...value, items: value.items.slice(0, limit), isStale: allowStale && age > cacheTtlMs };
+    const now = Date.now();
+    const currentItems = value.items.filter((item) => {
+      if (item.kind !== "advisory") return true;
+      const expiresMs = item.expiresAt ? Date.parse(item.expiresAt) : NaN;
+      const effectiveMs = item.effectiveAt ? Date.parse(item.effectiveAt) : NaN;
+      if (Number.isFinite(expiresMs) && expiresMs <= now) return false;
+      if (Number.isFinite(effectiveMs) && effectiveMs > now) return false;
+      return true;
+    });
+    return { ...value, items: currentItems.slice(0, limit), isStale: allowStale && age > cacheTtlMs };
   } catch {
     return null;
   }

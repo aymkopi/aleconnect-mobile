@@ -31,7 +31,7 @@ export default function ReportStatusScreen() {
     if (router.canGoBack()) router.back();
     else if (id)
       router.replace({
-        pathname: "/report/[id]",
+        pathname: "/reports/[id]",
         params: { id, ...(serviceAccountId ? { serviceAccountId } : {}) },
       });
     else router.replace("/reports");

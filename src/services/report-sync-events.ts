@@ -139,19 +139,46 @@ export async function handleReportStatusPush(
 
     // Patch the matching cached report immediately, then verify only
     // this ticket against the authoritative detail endpoint.
+    const rawData = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+    const serviceAccountId = typeof rawData.serviceAccountId === "string" && rawData.serviceAccountId.trim()
+      ? rawData.serviceAccountId.trim()
+      : undefined;
+    const accessRevision = typeof rawData.accessRevision === "number" && Number.isFinite(rawData.accessRevision)
+      ? rawData.accessRevision
+      : typeof rawData.accessRevision === "string" && rawData.accessRevision.trim() && Number.isFinite(Number(rawData.accessRevision))
+        ? Number(rawData.accessRevision)
+        : undefined;
+    const cacheKeys = Array.from(new Set([
+      userId,
+      ...(accessRevision !== undefined || serviceAccountId
+        ? [
+            `${userId}:${accessRevision ?? 0}:${serviceAccountId || "all"}`,
+            `${userId}:${accessRevision ?? 0}:all`,
+          ]
+        : []),
+    ]));
+    const detailOptions = serviceAccountId || accessRevision !== undefined
+      ? { serviceAccountId, accessRevision }
+      : undefined;
     void (async () => {
       try {
-        await projectComplaintReportStatus({
-          userId,
-          ticketId: event.ticketId,
-          status: event.status,
-        });
+        await Promise.all(
+          cacheKeys.map((cacheKey) =>
+            projectComplaintReportStatus({
+              userId: cacheKey,
+              ticketId: event.ticketId,
+              status: event.status,
+            }),
+          ),
+        );
       } catch (error) {
         console.warn("Failed to project report status into cache", error);
       }
 
       try {
-        const detail = await fetchComplaintReportDetail(event.ticketId);
+        const detail = detailOptions
+          ? await fetchComplaintReportDetail(event.ticketId, detailOptions)
+          : await fetchComplaintReportDetail(event.ticketId);
 
         // A newer push may have arrived while the API request was running.
         // Do not allow this older request to overwrite the newer event.
@@ -167,16 +194,20 @@ export async function handleReportStatusPush(
 
         const authoritativeStatus = detail.status;
         if (!authoritativeStatus) {
-          markComplaintReportsForRevalidation(userId);
+          cacheKeys.forEach((cacheKey) => markComplaintReportsForRevalidation(cacheKey));
           return;
         }
 
         // Correct the cache from the authoritative server response.
-        await projectComplaintReportStatus({
-          userId,
-          ticketId: event.ticketId,
-          status: authoritativeStatus,
-        });
+        await Promise.all(
+          cacheKeys.map((cacheKey) =>
+            projectComplaintReportStatus({
+              userId: cacheKey,
+              ticketId: event.ticketId,
+              status: authoritativeStatus,
+            }),
+          ),
+        );
 
         // Usually the push status and API status will match.
         // Only publish again when the server returned something different.
@@ -191,7 +222,7 @@ export async function handleReportStatusPush(
       } catch (error) {
         // Do not immediately fetch the entire report list.
         // Mark it stale so resume/reconnect/manual refresh can recover.
-        markComplaintReportsForRevalidation(userId);
+        cacheKeys.forEach((cacheKey) => markComplaintReportsForRevalidation(cacheKey));
         console.warn("Failed to revalidate report after status push", error);
       }
     })();

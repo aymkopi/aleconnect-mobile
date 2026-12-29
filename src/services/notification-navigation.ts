@@ -2,7 +2,7 @@ import type { MobileNotification } from "./notifications";
 import { parseConsumerTicketStatus, type ConsumerTicketStatus } from "../features/reports/status.ts";
 
 export type MobileNotificationDestination =
-  | { pathname: "/report/[id]"; params: { id: string; focus: "notification"; serviceAccountId?: string } }
+  | { pathname: "/reports/[id]"; params: { id: string; focus: "notification"; serviceAccountId?: string } }
   | { pathname: "/advisory/[id]"; params: { id: string; focus: "notification" } }
   | { pathname: "/profile/accounts"; params: { requestId?: string; decision?: string } };
 
@@ -29,7 +29,7 @@ export function notificationDestinationFromNotification(
 ): MobileNotificationDestination | null {
   if (notification.ticketId) {
     return {
-      pathname: "/report/[id]",
+      pathname: "/reports/[id]",
       params: { id: notification.ticketId, focus: "notification", ...(notification.serviceAccountId ? { serviceAccountId: notification.serviceAccountId } : {}) },
     };
   }
