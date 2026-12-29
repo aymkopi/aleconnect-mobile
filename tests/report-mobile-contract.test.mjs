@@ -7,9 +7,9 @@ test("new report fields accept their limit and reject one character over", async
   const { initialComplaintForm } = await import("../src/features/reports/data.ts");
   const { creationStepErrors } = await import("../src/features/reports/creation-state.ts");
   for (const [field, limit, step] of [
-    ["purok", 20, 3], ["landmark", 20, 3],
-    ["categoryDescription", 100, 4], ["typeDescription", 100, 4],
-    ["desiredAction", 100, 4],
+    ["purok", 50, 3], ["landmark", 255, 3],
+    ["categoryDescription", 255, 4], ["typeDescription", 255, 4],
+    ["desiredAction", 255, 4],
   ]) {
     const validate = value => validateReportForm(
       { ...initialComplaintForm, [field]: value },

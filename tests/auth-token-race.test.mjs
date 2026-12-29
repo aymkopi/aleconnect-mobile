@@ -15,10 +15,11 @@ for (const stage of ["token-clear", "cache-clear"])
     visit(ast); assert.ok(callback);
     const pause = deferred(); let revision = 1, changes = 0, cacheClears = 0;
     const compiled = ts.transpileModule("const handler = " + callback + "; return handler;", { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-    const signOut = new Function("authGeneration", "getAuthTokenRevision", "getAuthToken", "apiRequest", "clearAuthToken", "clearCachedSession", "setSession", compiled)(
+    const signOut = new Function("authGeneration", "getAuthTokenRevision", "getAuthToken", "apiRequest", "clearAuthToken", "clearCachedSession", "clearConsumerScopedCaches", "setSession", compiled)(
       { current: 0 }, () => revision, async () => "old-token", async () => {},
       async () => { revision++; if (stage === "token-clear") await pause.promise; },
       async () => { cacheClears++; if (stage === "cache-clear") await pause.promise; },
+      () => {},
       () => changes++,
     );
     const pending = signOut(); await tick(); revision++; pause.resolve(); await pending;

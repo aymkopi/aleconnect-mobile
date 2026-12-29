@@ -1314,3 +1314,10 @@ Remaining: Staff SQL/transaction tests use mocks, so a disposable database rehea
 - Verification: `npx tsc --noEmit`, `git diff --check`, and 14 targeted test suites passed (`84/84`).
 - Remaining risks: native Android/iOS acceptance and Phase 4 contract cleanups (after Staff DB backfill and min app version gate) remain open.
 - Next: verify Staff API deployment before cutting the next dependent Mobile release.
+
+## Mobile CI test alignment (2026-12-29)
+
+- Scope: updated `tests/auth-token-race.test.mjs` to pass the new `clearConsumerScopedCaches` dependency into the evaluated `signOut` callback and updated `tests/report-mobile-contract.test.mjs` to match the server-aligned `reportLimits` (`purok: 50`, `landmark`/`categoryDescription`/`typeDescription`/`desiredAction: 255`).
+- Verification: `tests/auth-token-race.test.mjs` and `tests/report-mobile-contract.test.mjs` (13/13), `npm run harness:check`, `npx tsc --noEmit`, and `git diff --check` pass.
+- Remaining risks: native Android/iOS acceptance remains separate.
+- Next: confirm the triggered Mobile `Android Alpha Release` workflow passes.
