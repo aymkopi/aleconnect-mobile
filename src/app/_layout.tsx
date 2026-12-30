@@ -9,6 +9,7 @@ import { type Href, Stack, DarkTheme, DefaultTheme, ThemeProvider, useGlobalSear
 import type * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
 import { AppStatusBar } from "@/components/app-status-bar";
+import { AppMicroHost } from "@/components/app-micro-host";
 import { useCallback, useEffect, useRef } from "react";
 import { AppState, View } from "react-native";
 
@@ -116,7 +117,12 @@ function PushTokenBridge() {
                   accessRevision: accountContext?.accessRevision,
                 })
               : Promise.resolve(),
-            userId ? invalidateNotifications(userId) : Promise.resolve(),
+            userId
+              ? invalidateNotifications(
+                  accountContext?.identityUserId ?? userId,
+                  accountContext?.accessRevision,
+                )
+              : Promise.resolve(),
           ]).finally(() =>
             signOut().finally(() =>
               router.replace({
@@ -201,7 +207,12 @@ function PushTokenBridge() {
             accessRevision: accountContext?.accessRevision,
           }),
           handleReportStatusPush(data, userId),
-        ]).then(() => invalidateNotifications(userId));
+        ]).then(() =>
+          invalidateNotifications(
+            accountContext?.identityUserId ?? userId,
+            accountContext?.accessRevision,
+          ),
+        );
       }
 
       const title = notification.request.content.title ?? "New update";
@@ -323,10 +334,10 @@ function ComplaintSubmissionToastHost() {
           <AppToast
             title={
               isInfo
-                ? "Report queued"
+                ? "Saved — sending soon"
                 : isSuccess
-                  ? "Report submitted"
-                  : "Report failed"
+                  ? "Report received"
+                  : "Couldn’t send yet"
             }
             message={nextToast.message}
             action={isInfo ? "info" : isSuccess ? "success" : "error"}
@@ -376,6 +387,7 @@ export default function RootLayout() {
               <AppGuideProvider>
               <ForcedLogoutRedirect />
               <ComplaintSubmissionToastHost />
+              <AppMicroHost />
               <PushTokenBridge />
               <View className="flex-1 bg-background">
                 <Stack screenOptions={{ headerShown: false, animation: "none", contentStyle: { backgroundColor: background } }} />

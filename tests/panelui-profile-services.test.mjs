@@ -167,6 +167,7 @@ async function notificationApi(status) {
     },
     "expo-device": {},
     "react-native": { Platform: { OS: "android" } },
+    "@/utils/uuid": { createUuidV4: () => "00000000-0000-4000-8000-000000000001" },
     "@/services/api": {
       ApiRequestError,
       apiRequest: async () => {

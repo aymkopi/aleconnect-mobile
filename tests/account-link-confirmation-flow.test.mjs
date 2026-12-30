@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../src/i18n/messages.ts";
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return {promise,resolve}; }
 function hooks() {
@@ -23,12 +24,19 @@ async function fixture(t,responder,mode="link") {
   const dialog=Object.assign("Dialog",{Content:"Content",Title:"Title",Description:"Description",Footer:"Footer"});
   const mocks={react:h.react,"react/jsx-runtime":{jsx,jsxs:jsx,Fragment:"Fragment"},"react-native":{View:"View"},
     "expo-router":{useRouter:()=>({canGoBack:()=>false,replace:p=>routes.push(p)}),useFocusEffect:fn=>h.react.useEffect(fn,[fn])},
-    "lucide-react-native":{IdCard:"IdCard",UserRound:"User",Link:"Link"},
-    "@/components/panelui/button":{Button:"Button"},"@/components/panelui/text":{Text:"Text"},"@/components/panelui/dialog":{Dialog:dialog},
+    "lucide-react-native":{IdCard:"IdCard",UserRound:"User",Link:"Link",ChevronRight:"ChevronRight",Inbox:"Inbox",Pencil:"Pencil",Star:"Star",Unlink:"Unlink"},
+    "@/components/panelui/alert":{Alert:Object.assign("Alert",{Indicator:"AlertIndicator",Content:"AlertContent",Title:"AlertTitle",Description:"AlertDescription"})},
+    "@/components/panelui/badge":{Badge:"Badge"},
+    "@/components/panelui/button":{Button:"Button"},
+    "@/components/panelui/card":{Card:Object.assign("Card",{Footer:"CardFooter"})},
+    "@/components/panelui/item":{Item:Object.assign("Item",{Media:"ItemMedia",Content:"ItemContent",Title:"ItemTitle",Description:"ItemDescription",Actions:"ItemActions"})},
+    "@/components/panelui/separator":{Separator:"Separator"},
+    "@/components/panelui/text":{Text:"Text"},"@/components/panelui/dialog":{Dialog:dialog},
     "@/features/reports/components/report-page":{ReportPage:"Page"},
     "@/hooks/use-auth-session":{useAuthSession:()=>({signOut:async()=>{routes.push("signOut");token=null;revision++;}})},"@/constants/panelui-preview":{PANELUI_PREVIEW:false},
     "@/hooks/use-consumer-account":{useConsumerAccount:()=>({refreshConsumerAccount:async()=>{},clearConsumerAccount:()=>{}})},
-    "@/hooks/use-consumer-profile":{clearConsumerProfileCaches:async()=>{}},"@/hooks/use-app-colors":{useAppColors:()=>["white"]},
+    "@/hooks/use-consumer-profile":{clearConsumerProfileCaches:async()=>{}},"@/hooks/use-app-colors":{useAppColors:()=>["blue","white","gray","red"]},
+    "@/i18n/locale-context":{useLocale:()=>({locale:"en",setLocale:async()=>{},t:k=>translate("en",k)})},
     "@/components/panelui/select":{Select:Object.assign("Select",{Item:"SelectItem"})},"@/components/panelui/field":{Field:Object.assign("FieldGroup",{Label:"Label"})},
     "./service-account-card":{ServiceAccountCard:"ServiceCard"},
     "./profile-ui":{ProfileGate:"Gate",ProfileHeading:"Heading",ProfileNotice:"Notice",ProfileField:"Field",DetailRow:"Row",useProfileTask:()=>current,useProfileBackGuard:()=>()=>{}},

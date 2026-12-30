@@ -124,7 +124,7 @@ export const appGuides = [
       {
         "target": "emergency",
         "title": "Emergency help",
-        "description": "Hold the 911 button for two seconds to open the call action. Use it for emergencies. This guide will never place a call."
+        "description": "Press and hold the 911 button for 1.5 seconds to open the dialer. Use it for emergencies. This guide will never place a call."
       },
       {
         "target": "aleco",

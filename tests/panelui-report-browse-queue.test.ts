@@ -6,6 +6,7 @@ import * as queuePresentation from "../src/features/reports/queue-presentation.t
 import * as queueAccess from "../src/services/report-queue-access.ts";
 import * as reportTransport from "../src/utils/report-transport.ts";
 import * as browseFilter from "../src/features/reports/browse-filter.ts";
+import { translate } from "../src/i18n/messages.ts";
 import {
   filterBrowseReports,
   validDateRange,
@@ -327,15 +328,19 @@ test("preview retry simulation preserves original queue and idempotency key", ()
 test("browse and queue routes use their screens and one sheet host each", async () => {
   const read = (p: string) =>
     readFile(new URL("../" + p, import.meta.url), "utf8");
-  const [browse, queue, listRoute, queueRoute] = await Promise.all([
+  const [browse, filterSheet, queue, listRoute, queueRoute] = await Promise.all([
     read("src/features/reports/all-reports-screen.tsx"),
+    read("src/features/reports/report-filters-sheet.tsx"),
     read("src/features/reports/queue-screen.tsx"),
     read("src/app/(private)/reports/list.tsx"),
     read("src/app/(private)/reports/queue.tsx"),
   ]);
-  assert.equal((browse.match(/<BottomSheet\s+open=/g) ?? []).length, 1);
+  assert.equal((browse.match(/<ReportFiltersSheet\b/g) ?? []).length, 1);
+  assert.equal((filterSheet.match(/<BottomSheet\s+open=/g) ?? []).length, 1);
   assert.equal((queue.match(/<BottomSheet\s+open=/g) ?? []).length, 1);
-  assert.match(browse, /presentation="content"/);
+  assert.match(filterSheet, /<RadioGroup\b/);
+  assert.match(filterSheet, /size="auto"/);
+  assert.match(filterSheet, /maxHeight:\s*bodyMaxHeight/);
   assert.match(browse, /nextCursor/);
   assert.match(queue, /PANELUI_PREVIEW/);
   assert.match(queue, /isQueuedReportVisible/);
@@ -439,10 +444,18 @@ async function queueScreenHarness({
     },
     "lucide-react-native": new Proxy({}, { get: (_t, key) => String(key) }),
     "./components/report-page": { ReportPage: "ReportPage" },
+    "@/components/brand-icons": { NoTicketsYetSpot: "NoTicketsYetSpot" },
     "./components/evidence-photo-viewer": {
       EvidencePhotoViewer: "EvidencePhotoViewer",
     },
     "@/hooks/use-app-colors": { useAppColors: () => ["#006bb8"] },
+    "@/i18n/locale-context": {
+      useLocale: () => ({
+        locale: "en",
+        setLocale: async () => {},
+        t: (key: Parameters<typeof translate>[1]) => translate("en", key),
+      }),
+    },
     "@/hooks/use-auth-session": {
       useAuthSession: () => ({ session: { user: { id: "fixture-owner" } } }),
     },
@@ -476,6 +489,7 @@ async function queueScreenHarness({
     ["button", "Button"],
     ["text", "Text"],
     ["badge", "Badge"],
+    ["micro", "Micro"],
     ["select", "Select"],
     ["bottom-sheet", "BottomSheet"],
     ["spinner", "Spinner"],
@@ -486,6 +500,11 @@ async function queueScreenHarness({
       Header: "BottomSheet.Header",
       Body: "BottomSheet.Body",
       Footer: "BottomSheet.Footer",
+      Summary: "Micro.Summary",
+      Description: "Micro.Description",
+      Progress: "Micro.Progress",
+      Actions: "Micro.Actions",
+      Action: "Micro.Action",
     });
     mocks["@/components/panelui/" + file] = { [name]: component };
   }
@@ -554,7 +573,7 @@ test("fixture screen retry and discard simulate locally without provider mutatio
   await discardHarness.flush();
   assert.deepEqual(discardHarness.calls, []);
   assert.equal(discardHarness.queue.items.length, 1);
-  assert.ok(discardHarness.find((p) => p.children === "No saved items"));
+  assert.ok(discardHarness.find((p) => p.children === "No pending reports"));
 });
 test("paused durable preview and uncertain submission reject destructive callbacks", async () => {
   for (const [preview, sourceItem] of [

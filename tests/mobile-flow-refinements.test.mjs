@@ -153,7 +153,7 @@ test("copy-ticket feedback distinguishes clipboard success, refusal and rejectio
   const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let handler;
   const visit = node => {
-    if (ts.isJsxOpeningElement(node) && node.attributes.properties.some(attr => ts.isJsxAttribute(attr) && attr.name.getText(ast) === "accessibilityLabel" && attr.initializer?.getText(ast) === '"Copy ticket number"')) {
+    if (ts.isJsxOpeningElement(node) && node.attributes.properties.some(attr => ts.isJsxAttribute(attr) && attr.name.getText(ast) === "accessibilityLabel" && attr.initializer?.getText(ast).includes('"Copy ticket number"'))) {
       handler = node.attributes.properties.find(attr => attr.name?.getText(ast) === "onPress").initializer.expression.getText(ast);
     }
     ts.forEachChild(node, visit);

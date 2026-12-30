@@ -108,3 +108,158 @@ export function safePublicUrl(value: string) {
     return false;
   }
 }
+
+export type HighlightReason = "near_you" | "urgent" | "active_outage" | "latest";
+
+const IGNORED_LOCATION_TOKENS = new Set([
+  "purok",
+  "zone",
+  "sitio",
+  "brgy",
+  "barangay",
+  "street",
+  "st",
+  "road",
+  "rd",
+  "avenue",
+  "ave",
+  "city",
+  "of",
+  "the",
+  "albay",
+  "all",
+  "consumers",
+  "service",
+  "areas",
+  "area",
+  "phase",
+  "block",
+  "lot",
+  "no",
+]);
+
+function extractLocationTokens(addresses: readonly (string | null | undefined)[]): string[] {
+  const tokens = new Set<string>();
+  for (const raw of addresses) {
+    if (!raw) continue;
+    const parts = raw
+      .toLocaleLowerCase()
+      .split(/[,./;]+/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      const cleaned = part.replace(/\b(purok|zone|sitio|brgy\.?|barangay|city of)\b/gi, "").trim();
+      if (cleaned.length >= 4 && !IGNORED_LOCATION_TOKENS.has(cleaned) && !/^\d+$/.test(cleaned)) {
+        tokens.add(cleaned);
+      }
+      for (const word of cleaned.split(/\s+/)) {
+        if (word.length >= 4 && !IGNORED_LOCATION_TOKENS.has(word) && !/^\d+$/.test(word)) {
+          tokens.add(word);
+        }
+      }
+    }
+  }
+  return [...tokens];
+}
+
+function updateTimestamp(item: MobilePublicUpdate): number {
+  const parsed = Date.parse(item.publishedAt);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * Selects the single most relevant advisory or feed post based on consumer
+ * service-account location, severity/urgency, active schedule, and recency.
+ */
+export function selectHighlightedUpdate(
+  items: readonly MobilePublicUpdate[],
+  accountAddresses: readonly (string | null | undefined)[] = [],
+  now = Date.now(),
+): { item: MobilePublicUpdate; reason: HighlightReason } | null {
+  if (!items.length) return null;
+  const locationTokens = extractLocationTokens(accountAddresses);
+
+  let best: { item: MobilePublicUpdate; reason: HighlightReason; score: number; ts: number } | null = null;
+
+  for (const item of items) {
+    let score = 0;
+    const ts = updateTimestamp(item);
+    const haystack = (
+      item.kind === "advisory"
+        ? [item.audience, item.title, item.content].filter(Boolean).join(" ")
+        : [item.message, item.pageName].filter(Boolean).join(" ")
+    ).toLocaleLowerCase();
+
+    const matchedLocation =
+      locationTokens.length > 0 &&
+      locationTokens.some((token) => haystack.includes(token));
+    if (matchedLocation) score += 60;
+
+    let isUrgent = false;
+    let isActiveOutage = false;
+
+    if (item.kind === "advisory") {
+      if (item.severity === "critical") {
+        score += 50;
+        isUrgent = true;
+      } else if (item.severity === "high") {
+        score += 35;
+        isUrgent = true;
+      } else if (item.severity === "medium") {
+        score += 15;
+      }
+
+      if (item.type === "unscheduled_outage") {
+        score += 30;
+        isActiveOutage = true;
+      } else if (item.type === "weather_advisory") {
+        score += 22;
+      } else if (item.type === "scheduled_outage") {
+        score += 18;
+        const startMs = item.scheduledStartAt ? Date.parse(item.scheduledStartAt) : NaN;
+        const endMs = item.scheduledEndAt ? Date.parse(item.scheduledEndAt) : NaN;
+        if (
+          Number.isFinite(startMs) &&
+          startMs <= now + 24 * 60 * 60 * 1000 &&
+          (!Number.isFinite(endMs) || endMs >= now)
+        ) {
+          score += 10;
+          isActiveOutage = true;
+        }
+      } else if (item.type === "maintenance") {
+        score += 10;
+      } else if (item.type === "restoration") {
+        score += 8;
+      }
+    } else {
+      if (item.photos.length > 0) score += 4;
+      if (item.topic === "billing" || item.topic === "communications") score += 2;
+    }
+
+    if (ts > 0) {
+      const ageHours = (now - ts) / (60 * 60 * 1000);
+      if (ageHours >= -1 && ageHours <= 6) score += 20;
+      else if (ageHours <= 24) score += 14;
+      else if (ageHours <= 72) score += 8;
+      else if (ageHours <= 168) score += 4;
+    }
+
+    const reason: HighlightReason = matchedLocation
+      ? "near_you"
+      : isUrgent
+        ? "urgent"
+        : isActiveOutage
+          ? "active_outage"
+          : "latest";
+
+    if (
+      !best ||
+      score > best.score ||
+      (score === best.score && ts > best.ts)
+    ) {
+      best = { item, reason, score, ts };
+    }
+  }
+
+  return best ? { item: best.item, reason: best.reason } : null;
+}

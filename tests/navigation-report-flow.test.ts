@@ -27,8 +27,8 @@ test('reports main uses the existing cached first-page shape and subscribes to s
 });
 
 test('Reports filter account selector show registered names and complete account numbers',async()=>{
- const source=await read('src/features/reports/main-screen.tsx');
+ const source=await read('src/features/reports/report-filters-sheet.tsx');
  assert.ok(!source.includes('accountNumber.slice(-4)'));
- assert.equal(source.split("label={a.registeredName}").length - 1,1);
- assert.equal(source.split('description={a.accountNumber || "Number unavailable"}').length - 1,1);
+ assert.equal(source.split("label: a.registeredName").length - 1,1);
+ assert.equal(source.split('description: a.accountNumber || "Number unavailable"').length - 1,1);
 });

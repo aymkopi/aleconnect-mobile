@@ -8,6 +8,7 @@ import {
   getAuthToken,
   type AuthSession,
 } from "@/services/api";
+import { normalizeConsumerIdentity } from "@/features/accounts/contract";
 import { syncReportQueue } from "@/services/report-queue";
 import { syncConsumerUpdateQueue } from "@/services/consumer-update-queue";
 import { recordReportSubmissionCompletions } from "@/services/report-submission-events";
@@ -26,20 +27,25 @@ if (Platform.OS !== "web") {
         {},
         { authToken },
       );
-      const access = await apiRequest<{
-        identityUserId?: string;
-        authorizedServiceAccountIds?: string[];
-        accessRevision?: number;
-      }>("/api/mobile/consumer-identity", {}, { authToken, phase: "metadata" });
+      const access = normalizeConsumerIdentity(
+        await apiRequest<unknown>("/api/mobile/consumer-identity", {}, { authToken, phase: "metadata" }),
+        session.user,
+      );
       const results = await syncReportQueue({
-        identityUserId: access.identityUserId ?? session.user.id,
-        authorizedServiceAccountIds: Array.isArray(access.authorizedServiceAccountIds) && access.authorizedServiceAccountIds.length ? access.authorizedServiceAccountIds : [session.user.id],
-        accessRevision: Number.isSafeInteger(access.accessRevision) ? Number(access.accessRevision) : 0,
+        identityUserId: access.identityUserId,
+        authorizedServiceAccountIds: access.authorizedServiceAccountIds,
+        accessRevision: access.accessRevision,
       });
       await recordReportSubmissionCompletions(results);
       await syncConsumerUpdateQueue();
       return BackgroundTask.BackgroundTaskResult.Success;
-    } catch {
+    } catch (error) {
+      if (typeof __DEV__ !== "undefined" && __DEV__) {
+        console.warn("[report-background-sync] failed", {
+          status: (error as { status?: number })?.status,
+          code: (error as { code?: string })?.code,
+        });
+      }
       return BackgroundTask.BackgroundTaskResult.Failed;
     }
   });

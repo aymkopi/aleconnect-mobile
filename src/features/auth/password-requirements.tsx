@@ -16,7 +16,7 @@ export function PasswordRequirements({ password, confirmation, personal = [] }: 
       const Icon = rule.met ? Check : Circle;
       return <View key={rule.id} className="flex-row items-start gap-2"
         accessible accessibilityLabel={(rule.met ? 'Met: ' : 'Not met: ') + rule.label}>
-        <Icon size={14} color={rule.met ? primary : muted} style={{ marginTop: 2 }} />
+        <Icon size={16} color={rule.met ? primary : muted} style={{ marginTop: 2 }} />
         <Text size="xs" muted={!rule.met} className="flex-1">{rule.label}</Text>
       </View>;
     })}

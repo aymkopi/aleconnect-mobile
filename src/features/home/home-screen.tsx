@@ -20,27 +20,43 @@ import { useMainPageScroll } from "@/hooks/use-main-page-scroll";
 import { useScopedRead } from "@/hooks/use-scoped-read";
 import { fetchPublicUpdates } from "@/services/public-updates";
 import { useFocusEffect, useRouter } from "expo-router";
-import { ChevronRight, FileText, PlugZap, Plus } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { ChevronRight, ExternalLink } from "lucide-react-native";
+import {
+  GuidesFaqIcon,
+  LinkAccountIcon,
+  NoActiveOutagesSpot,
+  ReportIssueSpot,
+  ReportOutageIcon,
+  TrackTicketIcon,
+} from "@/components/brand-icons";
+import { useCallback, useRef, useState } from "react";
 import {
   ImageBackground,
+  Platform,
   Pressable,
   ScrollView,
-  useWindowDimensions,
+  useWindowDimensions, type GestureResponderEvent,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import { getHomeLayout } from "./home-layout";
-import { summarizeMultiPropertyOutages } from "./multi-property-summary";
+import { MANILA_TIME_ZONE } from "@/utils/manila-time";
+import { useLocale } from "@/i18n/locale-context";
 import { openContact } from "@/features/hotlines/contact-card";
 const actions = [
-  { label: "Report\nan issue", icon: Plus, route: "/reports/new" },
-  { label: "Request\nBilling", icon: FileText, route: "https://web.alecoinc.com.ph/billing-inquiry.html" },
-  { label: "Request\nConnection", icon: PlugZap, route: "https://web.alecoinc.com.ph/newconnection.html" },
-  { label: "Explore\nservices", icon: ChevronRight, route: "/services" },
+  { labelKey: "home.actionReport", icon: ReportOutageIcon, route: "/reports/new", external: false },
+  { labelKey: "home.actionBill", icon: TrackTicketIcon, route: "https://web.alecoinc.com.ph/billing-inquiry.html", external: true },
+  { labelKey: "home.actionConnection", icon: LinkAccountIcon, route: "https://web.alecoinc.com.ph/newconnection.html", external: true },
+  { labelKey: "home.actionMore", icon: GuidesFaqIcon, route: "/services", external: false },
 ] as const;
+const UPDATE_CARD_GAP = 12;
+const UPDATE_NEXT_CARD_PEEK = 28;
+const UPDATE_SCREEN_GUTTER = 16;
+const UPDATE_DRAG_TAP_SLOP = 8; const isRecentSlideChange = (lastAt: number) => Date.now() - lastAt < 400;
+
 export default function HomeScreen() {
+  const { t } = useLocale();
   const { guide } = useAppGuide();
   const { theme } = useUniwind();
   const insets = useSafeAreaInsets(),
@@ -53,13 +69,15 @@ export default function HomeScreen() {
 
   const [focused, setFocused] = useState(false);
   const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
+  const pressOrigin = useRef<{ x: number; y: number } | null>(null);
+  const lastIndexChangeAt = useRef(0);
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
       return () => setFocused(false);
     }, []),
   );
-  const [foreground] = useAppColors(["foreground"]);
+  const [foreground, muted, primary] = useAppColors(["foreground", "muted-foreground", "primary"]);
   const userId = session?.user.id,
     scope = !fixtures
       ? [
@@ -85,16 +103,23 @@ export default function HomeScreen() {
     ? "ka-ALECO"
     : (session?.user.name?.split(" ")[0] ?? "there");
 
-  const hour = new Date().getHours();
+  const hour = Number.parseInt(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: MANILA_TIME_ZONE,
+      hour: "numeric",
+      hour12: false,
+    }).format(new Date()),
+    10,
+  ) % 24;
 
-  const timeOfDay: "umaga" | "tanghali" | "hapon" | "gabi" =
+  const greeting =
     hour >= 5 && hour < 11
-      ? "umaga"
+      ? t("home.greetMorning")
       : hour >= 11 && hour < 13
-        ? "tanghali"
+        ? t("home.greetNoon")
         : hour >= 13 && hour < 18
-          ? "hapon"
-          : "gabi";
+          ? t("home.greetAfternoon")
+          : t("home.greetEvening");
 
   const cardKeys = items.map((item) => item.kind + ":" + item.id);
   const measuredHeights = cardKeys.map((key) => cardHeights[key]);
@@ -112,6 +137,27 @@ export default function HomeScreen() {
     updateCardHeight,
   });
   const carouselCardHeight = layout.cardHeight;
+  const updateCardWidth =
+    items.length > 1
+      ? Math.max(240, width - UPDATE_SCREEN_GUTTER * 2 - UPDATE_CARD_GAP - UPDATE_NEXT_CARD_PEEK)
+      : Math.max(240, width - UPDATE_SCREEN_GUTTER * 2);
+  const handleUpdatePressIn = (event: GestureResponderEvent) => {
+    pressOrigin.current = {
+      x: event.nativeEvent.pageX,
+      y: event.nativeEvent.pageY,
+    };
+  };
+  const handleUpdatePress = (event: GestureResponderEvent, route: ReturnType<typeof updateRoute>) => {
+    const origin = pressOrigin.current;
+    pressOrigin.current = null;
+    if (isRecentSlideChange(lastIndexChangeAt.current)) return;
+    if (origin) {
+      const dx = Math.abs(event.nativeEvent.pageX - origin.x);
+      const dy = Math.abs(event.nativeEvent.pageY - origin.y);
+      if (dx > UPDATE_DRAG_TAP_SLOP || dy > UPDATE_DRAG_TAP_SLOP) return;
+    }
+    router.push(route);
+  };
   const refreshFailed = items.length > 0 && Boolean(updates.error);
   const savedUpdates = Boolean(updates.data?.isStale);
   return (
@@ -152,7 +198,7 @@ export default function HomeScreen() {
             style={{
               paddingTop: insets.top + 10,
               paddingHorizontal: 16,
-              paddingBottom: 8,
+              paddingBottom: 14,
               flex: 1,
               justifyContent: "space-between",
               gap: 6,
@@ -177,8 +223,8 @@ export default function HomeScreen() {
               >
                 {layout.denseHeader
                   ? guest
-                    ? "Discover ALEConnect."
-                    : "Hello, " + name + "."
+                    ? t("home.discoverTitle")
+                    : `${greeting}, ${name}.`
                   : "ALEConnect"}
               </Text>
               <NotificationButton overImage />
@@ -195,17 +241,19 @@ export default function HomeScreen() {
                   }}
                 >
                   {guest
-                    ? "Discover ALEConnect."
+                    ? t("home.discoverTitle")
                     : layout.compactHeader
-                      ? "Hello, " + name + "."
-                      : "Magandang " + timeOfDay + ", \n" + name + "."}
+                      ? `${greeting}, ${name}.`
+                      : `${greeting}, \n${name}.`}
                 </Text>
                 {!layout.compactHeader ? (
                   <Text
-                    style={{ color: "#FFFFFF", fontSize: 13, lineHeight: 18 }}
+                    size="sm"
+                    className="leading-5"
+                    style={{ color: "#FFFFFF" }}
                   >
                     {guest
-                      ? "Public updates and help, within reach."
+                      ? t("home.discoverSubtitle")
                       : "How can we help today?"}
                   </Text>
                 ) : null}
@@ -227,8 +275,8 @@ export default function HomeScreen() {
                   compact
                   placeholder={
                     guest
-                      ? "Search services, updates, hotlines"
-                      : "Search services, reports, hotlines"
+                      ? t("home.searchGuest")
+                      : t("home.searchSignedIn")
                   }
                 />
               </View>
@@ -236,28 +284,41 @@ export default function HomeScreen() {
             </GuideStep>
           </View>
         </ImageBackground>
-        <GuideStep chapter="home" target="shortcuts" className="px-4" style={{ gap: layout.gap }} onActivate={() => scrollRef.current?.scrollTo({ y: layout.scrollRequired ? layout.headerHeight : 0, animated: false })}>
+        <View
+          style={{
+            flex: layout.scrollRequired ? 0 : 1,
+            justifyContent: layout.scrollRequired ? "flex-start" : "space-evenly",
+            gap: layout.gap,
+          }}
+        >
+        <GuideStep chapter="home" target="shortcuts" className="px-4" style={{ gap: 10 }} onActivate={() => scrollRef.current?.scrollTo({ y: layout.scrollRequired ? layout.headerHeight : 0, animated: false })}>
           <PreviewLabel />
-          <Text weight="semibold" style={{ fontSize: 16, lineHeight: 22 }}>
-            Quick Actions
+          <Text size="base" weight="semibold" className="leading-snug">
+            {t("home.quickActions")}
           </Text>
           <View
             style={{
-              paddingVertical: layout.gridPadding,
-              paddingHorizontal: 4,
+              paddingVertical: Math.min(layout.gridPadding, 6),
+              marginHorizontal: -6,
             }}
           >
             <View
               className="flex-row flex-wrap"
-              style={{ rowGap: layout.rowGap }}
+              style={{ rowGap: Math.max(layout.rowGap, 10) }}
             >
-              {actions.map(({ label, icon: Icon, route }) => (
-                <View key={label} style={{ width: "50%", paddingHorizontal: 4 }}>
+              {actions.map(({ labelKey, icon: Icon, route, external }) => {
+                const label = t(labelKey);
+                return (
+                <View key={labelKey} style={{ width: "50%", paddingHorizontal: 6 }}>
                 <Pressable
-                  className="rounded-xl bg-card"
+                  className="rounded-lg bg-card"
                   accessibilityRole="button"
-                  accessibilityLabel={label.replace("\n", " ")}
-                  onPress={() => route.startsWith("https://") ? void openContact(route) : openFeature(route, true)}
+                  accessibilityLabel={
+                    external
+                      ? `${label.replace("\n", " ")}, opens external website`
+                      : label.replace("\n", " ")
+                  }
+                  onPress={() => external ? void openContact(route) : openFeature(route, true)}
                   style={{
                     flexDirection: "row",
                     paddingHorizontal: width < 360 ? 8 : 12,
@@ -267,32 +328,27 @@ export default function HomeScreen() {
                     gap: 8,
                   }}
                 >
-                  <View
-                    style={{
-                      height: width < 360 ? 40 : layout.iconTileSize,
-                      width: width < 360 ? 40 : layout.iconTileSize,
-                      borderRadius: 10,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                    className="bg-surface-secondary"
-                  >
-                    <Icon size={32} color={foreground} />
+                  <Icon size={width < 360 ? 38 : 42} />
+                  <View className="flex-1 flex-row items-center gap-1">
+                    <Text
+                      weight="medium"
+                      numberOfLines={2}
+                      style={{
+                        flex: 1,
+                        fontSize: width < 360 ? 12 : 13,
+                        lineHeight: 18,
+                      }}
+                    >
+                      {label}
+                    </Text>
+                    {external ? (
+                      <ExternalLink size={14} color={muted} {...(Platform?.OS === "web" ? {} : { accessibilityElementsHidden: true, importantForAccessibility: "no" as const })} />
+                    ) : null}
                   </View>
-                  <Text
-                    weight="medium"
-                    numberOfLines={2}
-                    style={{
-                      flex: 1,
-                      fontSize: width < 360 ? 12 : 13,
-                      lineHeight: 18,
-                    }}
-                  >
-                    {label}
-                  </Text>
                 </Pressable>
                 </View>
-              ))}
+                );
+              })}
             </View>
           </View>
         </GuideStep>
@@ -302,64 +358,79 @@ export default function HomeScreen() {
             style={{ height: layout.headingHeight }}
           >
             <View className="flex-row items-center gap-2 flex-1">
-              <Text weight="semibold" style={{ fontSize: 16, lineHeight: 22 }}>
-                From ALECO
+              <Text size="base" weight="semibold" className="leading-snug">
+                {t("home.fromAleco")}
               </Text>
-              {refreshFailed || savedUpdates ? (
+              {refreshFailed ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  loading={updates.busy}
+                  accessibilityLabel="Retry loading ALECO updates"
+                  onPress={() => void updates.reload(true)}
+                >
+                  <Text size="xs" muted weight="medium">
+                    {t("common.retry")}
+                  </Text>
+                </Button>
+              ) : savedUpdates ? (
                 <Text muted size="xs" numberOfLines={1} className="flex-1">
-                  {refreshFailed ? "Refresh failed" : "Saved"}
+                  {t("common.saved")}
                 </Text>
               ) : null}
             </View>
             <Button
               variant="ghost"
               size="xs"
-              loading={refreshFailed && updates.busy}
-              accessibilityLabel={
-                refreshFailed
-                  ? "Retry loading ALECO updates"
-                  : "View all ALECO updates"
-              }
-              onPress={() =>
-                refreshFailed
-                  ? void updates.reload(true)
-                  : router.navigate("/advisories")
-              }
+              accessibilityLabel="See all ALECO updates"
+              onPress={() => router.navigate("/advisories")}
             >
-              <Text size="xs" className="text-primary" weight="semibold">
-                {refreshFailed ? "Retry" : "View all"}
-              </Text>
+              <View className="flex-row items-center gap-0.5">
+                <Text size="xs" className="text-primary" weight="semibold">
+                  {t("common.seeAll")}
+                </Text>
+                <ChevronRight size={16} color={primary} />
+              </View>
             </Button>
           </View>
           {items.length ? (
-            <View>
-              <Carousel
-                accessibilityLabel="From ALECO updates"
-                itemSize={width - 32}
-                gap={24}
-                loop
-                autoplay={focused && guide?.id !== "home"}
-                autoplayInterval={3000}
+            <Carousel
+              accessibilityLabel="From ALECO updates"
+              align="start"
+              itemSize={updateCardWidth}
+              gap={UPDATE_CARD_GAP}
+              loop={items.length > 1}
+              autoplay={focused && guide?.id !== "home" && items.length > 1}
+              autoplayInterval={6000}
+              onIndexChange={() => {
+                lastIndexChangeAt.current = Date.now();
+              }}
+            >
+              <Carousel.Content
+                style={{ height: carouselCardHeight, paddingLeft: UPDATE_SCREEN_GUTTER }}
               >
-                <Carousel.Content style={{ height: carouselCardHeight }}>
-                  {items.map((item, index) => {
-                    const key = cardKeys[index];
-                    return (
-                      <Carousel.Item key={key} style={{ height: "auto", top: 0 }}>
-                        <PublisherCard item={item} height={updateCardHeight} onPress={() => router.push(updateRoute(item))}
-                          onContentHeight={(height) => {
-                            if (height <= 0) return;
-                            setCardHeights((current) => current[key] === height ? current : {
-                              ...Object.fromEntries(cardKeys.map((key) => [key, current[key]])),
-                              [key]: height,
-                            });
-                          }} />
-                      </Carousel.Item>
-                    );
-                  })}
-                </Carousel.Content>
-              </Carousel>
-            </View>
+                {items.map((item, index) => {
+                  const key = cardKeys[index];
+                  return (
+                    <Carousel.Item key={key} style={{ height: "auto", top: 0 }}>
+                      <PublisherCard
+                        item={item}
+                        height={updateCardHeight}
+                        onPressIn={handleUpdatePressIn}
+                        onPress={(event) => handleUpdatePress(event, updateRoute(item))}
+                        onContentHeight={(height) => {
+                          if (height <= 0) return;
+                          setCardHeights((current) => current[key] === height ? current : {
+                            ...Object.fromEntries(cardKeys.map((key) => [key, current[key]])),
+                            [key]: height,
+                          });
+                        }}
+                      />
+                    </Carousel.Item>
+                  );
+                })}
+              </Carousel.Content>
+            </Carousel>
           ) : updates.busy ? (
             <View
               className="mx-4"
@@ -368,27 +439,30 @@ export default function HomeScreen() {
               <ContentSkeleton
                 layout="advisory"
                 count={1}
-                label="Loading ALECO updates"
+                label={t("home.loadingUpdates")}
               />
             </View>
           ) : (
             <View
-              className="mx-4 rounded-xl bg-card p-3 flex-row items-center gap-3 overflow-hidden"
+              className="mx-4 rounded-lg bg-card p-3 flex-row items-center gap-3 overflow-hidden"
               style={{ height: carouselCardHeight }}
             >
+              {!updates.busy && !updates.error ? (
+                <NoActiveOutagesSpot size={56} />
+              ) : null}
               <View className="flex-1 gap-1">
                 <Text size="sm" weight="semibold" numberOfLines={2}>
                   {updates.busy
-                    ? "Loading ALECO updates"
+                    ? t("home.loadingUpdates")
                     : updates.error
-                      ? "Updates couldn’t load"
-                      : "No updates at the moment"}
+                      ? t("home.updatesFailed")
+                      : t("home.noUpdates")}
                 </Text>
                 {!updates.busy ? (
                   <Text muted size="xs" numberOfLines={1}>
                     {updates.error
-                      ? "Reconnect, then try again."
-                      : "New public notices will appear here."}
+                      ? t("home.updatesFailedBody")
+                      : t("home.noUpdatesBody")}
                   </Text>
                 ) : null}
               </View>
@@ -398,55 +472,43 @@ export default function HomeScreen() {
                   variant="outline"
                   onPress={() => void updates.reload(true)}
                 >
-                  Try again
+                  {t("common.retry")}
                 </Button>
               ) : null}
             </View>
           )}
         </GuideStep>
-        {!guest && accountContext && accountContext.accounts.length > 1 ? (() => {
-          const summary = summarizeMultiPropertyOutages(
-            accountContext.accounts.map((account) => ({
-              serviceAccountId: account.id,
-              label: account.registeredName || account.accountNumber || "Linked account",
-              matchState: "coverage_unknown",
-              activeCount: 0,
-            })),
-          );
-          return (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`View ${summary.items.length} linked properties`}
-              className="mx-4 rounded-xl bg-card px-3 py-2.5 flex-row items-center justify-between gap-3"
-              onPress={() => router.push("/profile/accounts")}
-            >
-              <View className="flex-1 gap-0.5">
-                <Text weight="semibold" size="sm">
-                  {summary.items.length} linked properties
-                </Text>
-                <Text muted size="xs" numberOfLines={1}>
-                  {summary.affectedCount > 0
-                    ? `${summary.affectedCount} with active notices`
-                    : "Tap to check service accounts"}
-                </Text>
-              </View>
-              <ChevronRight size={18} color={foreground} />
-            </Pressable>
-          );
-        })() : null}
+        {!guest && accountContext && accountContext.accounts.length > 1 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Manage ${accountContext.accounts.length} linked service accounts`}
+            className="mx-4 rounded-lg bg-card px-3 py-2.5 flex-row items-center justify-between gap-3"
+            onPress={() => router.push("/profile/accounts")}
+          >
+            <View className="flex-1 gap-0.5">
+              <Text weight="semibold" size="sm">
+                {accountContext.accounts.length} {t("home.linkedAccounts")}
+              </Text>
+              <Text muted size="xs" numberOfLines={1}>
+                {t("home.linkedAccountsHint")}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={foreground} />
+          </Pressable>
+        ) : null}
         <View
-          className="mx-4 rounded-xl bg-card px-3 py-2 flex-row items-center justify-between gap-3"
+          className="mx-4 rounded-lg bg-card px-3 py-2 flex-row items-center justify-between gap-3"
           style={{ minHeight: layout.ctaHeight }}
         >
+          <ReportIssueSpot size={52} />
           <Text
             weight="semibold"
             size="sm"
-            className="flex-1"
-            style={{ fontSize: 12, lineHeight: 16 }}
+            className="flex-1 leading-5"
           >
             {guest
-              ? "Connect your\nALECO account"
-              : "Need help with\nyour service?"}
+              ? t("home.guestCta")
+              : t("home.signedInCta")}
           </Text>
           <Button
             size="sm"
@@ -462,8 +524,9 @@ export default function HomeScreen() {
               )
             }
           >
-            {guest ? "Sign in" : "Create report"}
+            {guest ? t("auth.welcomeSignIn") : t("report.newTitle")}
           </Button>
+        </View>
         </View>
       </ScrollView>
     </View>

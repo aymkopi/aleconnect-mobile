@@ -16,12 +16,12 @@ export function appScrollableBottomPadding(bottom: number) {
   return APP_BAR_HEIGHT + Math.max(bottom, 8) + 24;
 }
 const items = [
-  { title: "Home", Icon: Home },
-  { title: "Reports", Icon: FileText },
-  { title: "Advisories", Icon: Megaphone },
-  { title: "Hotlines", Icon: Phone },
-  { title: "Account", Icon: UserRound },
-];
+  { key: "tabs.home", fallback: "Home", Icon: Home },
+  { key: "tabs.reports", fallback: "Reports", Icon: FileText },
+  { key: "tabs.advisories", fallback: "Advisories", Icon: Megaphone },
+  { key: "tabs.hotlines", fallback: "Hotlines", Icon: Phone },
+  { key: "tabs.account", fallback: "Account", Icon: UserRound },
+] as const;
 const AnimatedText = Animated.createAnimatedComponent(Text);
 function TabContent({ title, Icon, selected, primary, muted, fontSize }: {
   title: string; Icon: typeof items[number]["Icon"]; selected: boolean; primary: string; muted: string; fontSize: number;
@@ -45,15 +45,16 @@ function TabContent({ title, Icon, selected, primary, muted, fontSize }: {
     }, textStyle]}>{title}</AnimatedText>
   </>;
 }
-export function FloatingAppBar({ currentIndex, onSelect, guideNavigation = false }: {
-  currentIndex: number; onSelect: (index: number) => boolean | void; guideNavigation?: boolean;
+export function FloatingAppBar({ currentIndex, onSelect, guideNavigation = false, labels }: {
+  currentIndex: number; onSelect: (index: number) => boolean | void; guideNavigation?: boolean; labels?: readonly string[];
 }) {
   const { width, fontScale } = useWindowDimensions(), insets = useSafeAreaInsets();
   const [surface, primary, muted] = useAppColors(["card", "primary", "muted-foreground"]);
   const position = useSharedValue(currentIndex), stretch = useSharedValue(1);
   const dragOrigin = useSharedValue(currentIndex), startsOnPill = useSharedValue(false);
   const mounted = useRef(false), suppressPressUntil = useRef(0);
-  const reduced = useAppReducedMotion(), slot = (width - 32 - 12) / items.length;
+  const horizontalInset = (insets.left ?? 0) + (insets.right ?? 0);
+  const reduced = useAppReducedMotion(), slot = (width - horizontalInset - 32 - 12) / items.length;
   useEffect(() => {
     if (!mounted.current) { mounted.current = true; return; }
     if (reduced) { position.set(currentIndex); stretch.set(1); return; }
@@ -96,7 +97,7 @@ export function FloatingAppBar({ currentIndex, onSelect, guideNavigation = false
       if (!success) position.set(reduced ? currentIndex : withSpring(currentIndex, { duration: 400, dampingRatio: 1, overshootClamping: true, reduceMotion: ReduceMotion.System }));
     });
   return <GuideStep chapter="home" target={guideNavigation ? "navigation" : ""} pointerEvents="box-none" style={{
-    position: "absolute", left: 16, right: 16, bottom: Math.max(insets.bottom, 8),
+    position: "absolute", left: 16 + (insets.left ?? 0), right: 16 + (insets.right ?? 0), bottom: Math.max(insets.bottom, 8),
   }}>
     <GestureDetector gesture={pan}>
     <View accessibilityRole="tablist" style={{
@@ -107,14 +108,17 @@ export function FloatingAppBar({ currentIndex, onSelect, guideNavigation = false
         position: "absolute", left: 6, top: 6, height: APP_BAR_HEIGHT - 12,
         width: slot, borderRadius: 999, backgroundColor: primary + "12",
       }, pillStyle]} />
-      {items.map(({ title, Icon }, i) => <Pressable key={title}
-        accessibilityRole="tab" accessibilityLabel={title}
-        accessibilityState={{ selected: i === currentIndex }}
-        onPress={() => { if (Date.now() >= suppressPressUntil.current) onSelect(i); }}
-        style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 999 }}>
-        <TabContent title={title} Icon={Icon} selected={i === currentIndex} primary={primary} muted={muted}
-          fontSize={width < 380 && fontScale > 1.15 ? 9 : 10} />
-      </Pressable>)}
+      {items.map(({ key, fallback, Icon }, i) => {
+        const title = labels?.[i] ?? fallback;
+        return <Pressable key={key}
+          accessibilityRole="tab" accessibilityLabel={title}
+          accessibilityState={{ selected: i === currentIndex }}
+          onPress={() => { if (Date.now() >= suppressPressUntil.current) onSelect(i); }}
+          style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 999 }}>
+          <TabContent title={title} Icon={Icon} selected={i === currentIndex} primary={primary} muted={muted}
+            fontSize={width < 380 && fontScale > 1.15 ? 9 : 10} />
+        </Pressable>;
+      })}
     </View>
     </GestureDetector>
   </GuideStep>;

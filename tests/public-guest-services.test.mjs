@@ -12,7 +12,7 @@ async function harness() {
   const modules = {
     '@/features/advisories/reminder-contract': reminderContract,
     "@react-native-async-storage/async-storage": { __esModule: true, default: { getItem: async (key) => values.get(key) ?? null, setItem: async (key, value) => values.set(key, value), removeItem: async (key) => values.delete(key) } },
-    "@/services/api": { ApiRequestError, apiRequest: async (path, init, options) => { calls.push({ path, init, options }); if (response instanceof Error) throw response; return response; } },
+    "@/services/api": { ApiRequestError, getAuthTokenRevision: () => 0, apiRequest: async (path, init, options) => { calls.push({ path, init, options }); if (response instanceof Error) throw response; return response; } },
     "@/utils/refresh-cooldown": { claimRefresh: () => true },
     "@/utils/human-reference": { normalizeHumanReference: (value) => typeof value === "string" ? value : null },
   };

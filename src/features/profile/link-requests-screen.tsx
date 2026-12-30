@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { type Href, useRouter, useLocalSearchParams } from "expo-router";
+import { ChevronRight } from "lucide-react-native";
 import { Button } from "@/components/panelui/button";
+import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { formatManilaDateTime } from "@/utils/manila-time";
 import { Text } from "@/components/panelui/text";
 import { DataState, DataNotice } from "@/components/data-state";
@@ -33,6 +36,8 @@ export default function LinkRequestsScreen() {
 }
 function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: string }) {
   const router = useRouter();
+  const [primary] = useAppColors(["primary"]);
+  const { t } = useLocale();
   const [selected, setSelected] = useState(initial ?? "");
   const ready =
     identity.account.sessionMode === "identity" && identity.account.capabilities.accountLinking;
@@ -56,7 +61,7 @@ function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: 
   return (
     <>
       <ReportPage
-        title={selected ? "Account-link request" : "Link requests"}
+        title={selected ? "Account-link request" : t("profile.linkRequestsTitle")}
         onBack={back}
         footer={
           selected ? (
@@ -74,7 +79,7 @@ function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: 
         ) : read.busy && !read.data ? (
           <DataState loading title="Loading your account-link requests" />
         ) : !read.data ? (
-          <DataState title="Your requests couldn’t load" description="Reconnect and retry before sending another request." actionLabel="Try again" onAction={() => void read.reload(true)} />
+          <DataState title="Your requests couldn’t load" description="Reconnect and retry before sending another request." actionLabel={t("common.retry")} onAction={() => void read.reload(true)} />
         ) : selected ? (
           <>
             {!request ? (
@@ -86,7 +91,7 @@ function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: 
             ) : (
               <>
                 <ProfileHeading title={consumerAccountLinkRequestStatusLabel(request.status, request.isCurrentLink)} />
-                <View className="gap-3 rounded-xl bg-card p-4">
+                <View className="gap-3 rounded-lg bg-card p-4">
                   <DetailRow
                     label="Requested account"
                     value={"ALECO ••" + (request.accountNumber ? request.accountNumber.slice(-4) : "----")}
@@ -110,10 +115,10 @@ function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: 
                 {request.status === "approved" ? (
                   <Button onPress={() => router.push("/profile/accounts")}>View ALECO accounts</Button>
                 ) : request.status === "denied" ? (
-                  <Button onPress={() => router.push("/profile/link-account")}>Try again</Button>
+                  <Button onPress={() => router.push("/profile/link-account")}>{t("common.retry")}</Button>
                 ) : (
                   <Button onPress={() => router.push("/profile/help" as Href)}>
-                    Contact ALECO
+                    {t("auth.contactAleco")}
                   </Button>
                 )}
               </>
@@ -126,32 +131,30 @@ function Requests({ identity, initial }: { identity: ProfileIdentity; initial?: 
               description="Status updates appear here after ALECO reviews each request."
             />
             {!read.data.length ? (
-              <DataState title="No link requests yet" description="Requests to add another ALECO account will appear here." actionLabel="Link an account" onAction={() => router.push("/profile/link-account")} />
+              <DataState title="No link requests yet" description="Requests to add another ALECO account will appear here." actionLabel={t("profile.linkAccountTitle")} onAction={() => router.push("/profile/link-account")} />
             ) : (
               read.data.map((r) => (
-                <View
+                <Pressable
                   key={r.requestId}
-                  className="gap-2 rounded-xl bg-card p-3"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    "View request for account ending " + (r.accountNumber ? r.accountNumber.slice(-4) : "unknown") + ", " + consumerAccountLinkRequestStatusLabel(r.status, r.isCurrentLink)
+                  }
+                  onPress={() => setSelected(r.requestId)}
+                  className="flex-row items-center gap-3 rounded-lg bg-card p-3 min-h-16"
                 >
-                  <Text size="sm" weight="semibold" className="text-primary">
-                    {consumerAccountLinkRequestStatusLabel(r.status, r.isCurrentLink)}
-                  </Text>
-                  <Text size="sm" weight="medium">{r.registeredName}</Text>
-                  <Text size="xs" muted>ALECO ••{r.accountNumber ? r.accountNumber.slice(-4) : "----"}</Text>
-                  <Text size="xs" muted>
-                    Sent {formatManilaDateTime(r.createdAt)}
-                  </Text>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    accessibilityLabel={
-                      "View request for account ending " + (r.accountNumber ? r.accountNumber.slice(-4) : "unknown")
-                    }
-                    onPress={() => setSelected(r.requestId)}
-                  >
-                    View request
-                  </Button>
-                </View>
+                  <View className="flex-1 gap-1">
+                    <Text size="sm" weight="semibold" className="text-primary">
+                      {consumerAccountLinkRequestStatusLabel(r.status, r.isCurrentLink)}
+                    </Text>
+                    <Text size="sm" weight="medium">{r.registeredName}</Text>
+                    <Text size="xs" muted>ALECO ••{r.accountNumber ? r.accountNumber.slice(-4) : "----"}</Text>
+                    <Text size="xs" muted>
+                      Sent {formatManilaDateTime(r.createdAt)}
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color={primary} />
+                </Pressable>
               ))
             )}
             <Button variant="outline" onPress={() => void read.reload(true)} loading={read.busy}>

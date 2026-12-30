@@ -1,9 +1,20 @@
 import { useCallback, useRef, useState } from "react";
 import { View } from "react-native";
 import { type Href, useRouter } from "expo-router";
-import { Link as LinkIcon } from "lucide-react-native";
+import {
+  ChevronRight,
+  Inbox,
+  Link as LinkIcon,
+  Pencil,
+  Star,
+  Unlink,
+} from "lucide-react-native";
+import { Alert } from "@/components/panelui/alert";
+import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
+import { Card } from "@/components/panelui/card";
 import { Dialog } from "@/components/panelui/dialog";
+import { Item } from "@/components/panelui/item";
 import { Select } from "@/components/panelui/select";
 import { Field } from "@/components/panelui/field";
 import { Text } from "@/components/panelui/text";
@@ -14,6 +25,7 @@ import { clearConsumerProfileCaches } from "@/hooks/use-consumer-profile";
 import { setDefaultLinkedAccount, unlinkLinkedAccount } from "@/services/linked-accounts";
 import { presentAccountUnlinkError, type LinkedAccount } from "@/features/accounts/contract";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import {
   ProfileGate,
   ProfileHeading,
@@ -35,7 +47,13 @@ function Accounts({ identity }: { identity: ProfileIdentity }) {
     current = useProfileTask(identity),
     { refreshConsumerAccount, clearConsumerAccount } = useConsumerAccount(),
     { signOut } = useAuthSession(),
-    [primaryForeground] = useAppColors(["primary-foreground"]);
+    { t } = useLocale(),
+    [primary, primaryForeground, mutedForeground, destructiveColor] = useAppColors([
+      "primary",
+      "primary-foreground",
+      "muted-foreground",
+      "destructive",
+    ]);
   const [accounts, setAccounts] = useState(identity.account.accounts),
     [unlink, setUnlink] = useState<LinkedAccount | null>(null),
     [defaultId, setDefaultId] = useState(""),
@@ -167,7 +185,14 @@ function Accounts({ identity }: { identity: ProfileIdentity }) {
         Unlink account
       </Button>
     </View>
-  ) : undefined;
+  ) : (
+    <Button
+      startContent={<LinkIcon size={18} color={primaryForeground} />}
+      onPress={() => router.push("/profile/link-account")}
+    >
+      Link another account
+    </Button>
+  );
   return (
     <>
       <ReportPage
@@ -176,15 +201,26 @@ function Accounts({ identity }: { identity: ProfileIdentity }) {
             ? unlink.isDefault
               ? "Unlink default account"
               : "Unlink account"
-            : "ALECO accounts"
+            : t("account.alecoAccounts")
         }
         onBack={back}
         footer={footer}
       >
         {unlink && verifying ? (
-          <AccountPasswordVerificationFields verification={verification} />
+          <>
+            <Text size="xs" weight="semibold" className="text-primary">
+              {t("account.stepVerifyLogin")}
+            </Text>
+            <AccountPasswordVerificationFields
+              verification={verification}
+              description="First, confirm your ALEConnect sign-in password to verify it’s you."
+            />
+          </>
         ) : unlink ? (
           <>
+            <Text size="xs" weight="semibold" className="text-primary">
+              {t("account.stepServicePassword")}
+            </Text>
             <ProfileHeading
               title={unlink.isDefault ? "Choose a new default first" : "Unlink this account?"}
               description="Remove this service account from your ALEConnect profile."
@@ -223,7 +259,7 @@ function Accounts({ identity }: { identity: ProfileIdentity }) {
               onChangeText={setPassword}
               editable={!busy}
               maxLength={128}
-              description="Confirm with the password for the account being removed."
+              description="Use the password for the ALECO account being removed (not your email sign-in password)."
             />
             <ProfileNotice
               title="Before you continue"
@@ -232,75 +268,130 @@ function Accounts({ identity }: { identity: ProfileIdentity }) {
           </>
         ) : (
           <>
-            <ProfileHeading
-              title="Your service accounts"
-              description="Keep each ALECO account connected to one profile."
-            />
-            {accounts.map((a) => (
-              <View key={a.id} className="gap-3">
-                <ServiceAccountCard account={a} />
-                <View className="flex-row flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/profile/details",
-                        params: { serviceAccountId: a.id },
-                      })
-                    }
-                  >
-                    Edit details
-                  </Button>
-                  {!a.isDefault ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || !emailReady}
-                      onPress={() => {
-                        setDefaultId(a.id);
-                        setError("");
-                      }}
-                    >
-                      Set default
-                    </Button>
-                  ) : null}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={!emailReady || accounts.length < 2 || busy}
-                    onPress={() => {
-                      verification.reset();
-                      setUnlink(a);
-                      setPassword("");
-                      setReplacement("");
-                      setError("");
-                    }}
-                  >
-                    Unlink
-                  </Button>
-                </View>
-                {accounts.length < 2 ? (
-                  <Text size="xs" muted>
-                    At least one ALECO account must stay linked.
-                  </Text>
-                ) : null}
+            <View className="flex-row items-start justify-between gap-3">
+              <View className="flex-1">
+                <ProfileHeading
+                  title="Your service accounts"
+                  description="Keep each ALECO account connected to one profile."
+                />
               </View>
-            ))}
-            <Button
-              startContent={<LinkIcon size={18} color={primaryForeground} />}
-              onPress={() => router.push("/profile/link-account")}
-            >
-              Link another account
-            </Button>
-            <Button variant="outline" onPress={() => router.push("/profile/link-requests" as Href)}>
-              Link requests
-            </Button>
-            <Text size="xs" muted>
+              <Badge
+                variant="secondary"
+                className="mt-1 rounded-full px-2.5 py-0.5"
+                labelClassName="text-xs font-medium leading-4"
+              >
+                {accounts.length} linked
+              </Badge>
+            </View>
+
+            <View className="gap-4">
+              {accounts.map((a) => {
+                const unlinkDisabled = !emailReady || accounts.length < 2 || busy;
+                return (
+                  <Card key={a.id} className="overflow-hidden rounded-lg bg-card">
+                    <View className="p-3">
+                      <ServiceAccountCard account={a} />
+                    </View>
+                    <Card.Footer variant="panel" className="flex-wrap items-center justify-between gap-2 rounded-b-lg px-3 py-2.5">
+                      <View className="flex-row flex-wrap items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy}
+                          startContent={<Pencil size={14} color={mutedForeground} />}
+                          onPress={() =>
+                            router.push({
+                              pathname: "/profile/details",
+                              params: { serviceAccountId: a.id },
+                            })
+                          }
+                        >
+                          Edit details
+                        </Button>
+                        {!a.isDefault ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy || !emailReady}
+                            startContent={<Star size={14} color={mutedForeground} />}
+                            onPress={() => {
+                              setDefaultId(a.id);
+                              setError("");
+                            }}
+                          >
+                            Set default
+                          </Button>
+                        ) : null}
+                      </View>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={unlinkDisabled}
+                        startContent={
+                          <Unlink
+                            size={14}
+                            color={unlinkDisabled ? mutedForeground : destructiveColor}
+                          />
+                        }
+                        labelClassName={unlinkDisabled ? "text-muted-foreground" : "text-destructive"}
+                        onPress={() => {
+                          verification.reset();
+                          setUnlink(a);
+                          setPassword("");
+                          setReplacement("");
+                          setError("");
+                        }}
+                      >
+                        Unlink
+                      </Button>
+                    </Card.Footer>
+                  </Card>
+                );
+              })}
+            </View>
+
+            {accounts.length < 2 ? (
+              <Alert variant="info" className="rounded-lg border-0">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>
+                    At least one ALECO account must stay linked to your profile.
+                  </Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : null}
+
+            <View className="gap-2 pt-1">
+              <Text muted size="xs" weight="medium">
+                More options
+              </Text>
+              <View className="overflow-hidden rounded-lg bg-card">
+                <Item
+                  size="sm"
+                  accessibilityRole="button"
+                  onPress={() => router.push("/profile/link-requests" as Href)}
+                >
+                  <Item.Media>
+                    <Inbox size={20} color={mutedForeground} />
+                  </Item.Media>
+                  <Item.Content>
+                    <Item.Title>{t("profile.linkRequestsTitle")}</Item.Title>
+                    <Item.Description>
+                      Track pending or past requests to link another account.
+                    </Item.Description>
+                  </Item.Content>
+                  <Item.Actions>
+                    <ChevronRight size={18} color={primary} />
+                  </Item.Actions>
+                </Item>
+              </View>
+            </View>
+
+            <Text size="xs" muted className="px-1">
               Your default account is used for new reports. Existing reports keep their original
               account.
             </Text>
+
             {!emailReady ? (
               <ProfileNotice
                 title="Use email sign-in to manage links"

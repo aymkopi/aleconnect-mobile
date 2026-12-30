@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../src/i18n/messages.ts";
 import { manualRefreshHarness } from "./manual-refresh-harness.mjs";
 import { getHomeLayout } from "../src/features/home/home-layout.ts";
 import * as reportBrowseFilter from "../src/features/reports/browse-filter.ts";
@@ -79,17 +80,25 @@ async function load(file, mocks) {
     if (id === "@/services/consumer-account-cache") return { readConsumerAccountCache: async () => null, writeConsumerAccountCache: async () => {}, clearConsumerAccountCache: async () => {}, isConsumerReadTransportError: error => error instanceof TypeError || error?.status >= 500 };
     if (id === "@/hooks/use-consumer-profile" && !mocks[id]) return { warmConsumerProfileCache: async () => {}, clearConsumerProfileCaches: async () => {} };
     if (id === "@/services/reports" && !mocks[id]) return { fetchComplaintMeta: async () => {} };
+    if (id === "@/i18n/locale-context" && !mocks[id]) return { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (key) => translate("en", key) }) };
     if (id === "@/hooks/use-manual-refresh") return manualRefresh;
     if (id === "@/context/app-guide-context") return { GuideStep: "View", useAppGuide: () => ({ guide: null, stopGuide: () => {} }) };
+    if (id === "@/context/report-queue-context") return { useReportQueue: () => ({ pendingCount: 0, items: [], isSyncing: false }) };
+    if (id === "@/components/notification-button") return { NotificationButton: "NotificationButton" };
+    if (id === "@/components/panelui/separator") return { Separator: "Separator" };
+    if (id === "@/components/panelui/badge") return { Badge: "Badge" };
     if (id === "@/context/guest-access-context") return { useGuestAccess: () => ({ guest: false, openFeature: () => {}, requestSignIn: () => {} }) };
     if (id === "@/context/visual-preview-context" && mocks[id]) return { ...mocks[id], useVisualPreview: () => { const value = mocks[id].useVisualPreview(); return { publicFixtures: value.fixtures, ...value }; } };
     if (id === "@/components/panelui/radio-group") return { RadioGroup: Object.assign("RadioGroup", { Item: "RadioItem" }) };
     if (id === "@/components/panelui/theme-selector") return { ThemeSelector: "ThemeSelector" };
     if (id === "@/components/panelui/calendar") return { Calendar: "Calendar" };
+    if (id === "@/components/panelui/checkbox") return { Checkbox: "Checkbox" };
     if (id === "@/lib/cn") return { cn: (...classes) => classes.filter(Boolean).join(" ") };
     if (id === "@/lib/date") return dateHelpers;
+    if (id === "@/components/brand-icons") return { NoTicketsYetSpot: "NoTicketsYetSpot", ReportReceivedSpot: "ReportReceivedSpot" };
+    if (id === "@/components/panelui/empty-state") return { EmptyState: Object.assign("EmptyState", { Header: "EmptyStateHeader", Media: "EmptyStateMedia", Title: "Text", Description: "Text", Content: "EmptyStateContent" }) };
     if (id === "@/components/panelui/kpi") return { Kpi: Object.assign(() => null, { Group: "KpiGroup", Stat: "KpiStat", Value: "Text", Title: "Text" }) };
-    if (id === "react-native") return { useWindowDimensions: () => ({ width: 393, height: 852, fontScale: 1 }), ...mocks[id] };
+    if (id === "react-native") return { Pressable: "Pressable", useWindowDimensions: () => ({ width: 393, height: 852, fontScale: 1 }), ...mocks[id] };
     if (id === "expo-router/react-navigation") return { useIsFocused: () => true, ...mocks[id] };
     if (id === "expo-router")
       return { useLocalSearchParams: () => ({}), useFocusEffect: () => {}, ...mocks[id] };
@@ -104,6 +113,12 @@ async function load(file, mocks) {
         "./home-layout": { getHomeLayout },
         "./status": reportStatuses,
         "./report-card": { ReportCard: "ReportCard" },
+        "./report-group-row": { ReportGroupRow: "ReportGroupRow" },
+        "./safety-tip-carousel": { SafetyTipCarousel: "SafetyTipCarousel" },
+        "./report-filters-sheet": {
+          ReportFiltersSheet: "ReportFiltersSheet",
+          reportSortLabels: { newest: "Newest first", oldest: "Oldest first", updated: "Recently updated", status: "Status" },
+        },
         "@/features/accounts/selection": selection,
         "./auth-state": authState,
       }[id] ??
@@ -207,6 +222,8 @@ test("sign-in redirects authenticated users and preserves mandatory password set
       useAuthSession: () => ({ session, isLoading }),
     },
     "@/hooks/use-app-colors": { useAppColors: () => ["gray"] },
+    "@/i18n/messages": { APP_LOCALE_LABELS: { en: "English", fil: "Filipino (Tagalog)", bcl: "Bikol (Legazpi)" } },
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (key) => translate("en", key) }) },
     "@/hooks/use-theme": { useTheme: () => ({ theme: "light" }) },
     "@/context/visual-preview-context": {
       useVisualPreview: () => ({ setFixtures() {} }),
@@ -285,6 +302,14 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
     },
     "@/hooks/use-scoped-read": { useScopedRead: () => ({ data: { items, isStale }, error: readError }) },
     "@/features/advisories/publisher-card": { PublisherCard: "PublisherCard" },
+    "@/components/brand-icons": {
+      GuidesFaqIcon: "GuidesFaqIcon",
+      LinkAccountIcon: "LinkAccountIcon",
+      NoActiveOutagesSpot: "NoActiveOutagesSpot",
+      ReportIssueSpot: "ReportIssueSpot",
+      ReportOutageIcon: "ReportOutageIcon",
+      TrackTicketIcon: "TrackTicketIcon",
+    },
     "@/components/panelui/carousel": {
       Carousel: Object.assign(() => null, {
         Content: "CarouselContent",
@@ -305,11 +330,12 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
     height = device.height; insets = { top: 62, bottom: 34 };
     const tiles = nodes(scroll()).filter(n => n.type === "Pressable" && n.props.style?.flexDirection === "row" && typeof n.props.style?.height === "number");
     assert.equal(tiles.length, 4);
-    assert.equal(tiles.at(-1).props.accessibilityLabel, "Explore services");
+    assert.equal(tiles.at(-1).props.accessibilityLabel, "More");
     assert.ok(tiles[0].props.style.height >= 80, "48px icon tiles and labels retain their space");
     assert.equal(scroll().props.scrollEnabled, device.scroll);
-    const iconTiles = nodes(scroll()).filter(n => n.type === "View" && n.props.style?.width === 48 && n.props.style?.height === 48);
-    assert.equal(iconTiles.length, 4);
+    const icons = tiles.map(t => nodes(t).find(n => n.props?.size === 38 || n.props?.size === 42)).filter(Boolean);
+    assert.equal(icons.length, 4);
+    assert.equal(nodes(scroll()).filter(n => n.props?.className === "bg-surface-secondary").length, 0);
     const header = nodes(scroll()).find(n => n.type === "ImageBackground");
     assert.ok(Math.abs(header.props.style.height - height / 3) < 0.001);
     assert.equal(header.props.style.borderBottomLeftRadius, 28);
@@ -338,8 +364,8 @@ test("Home keeps normal phone layouts fixed and reveals exactly four shortcuts o
   isStale = true;
   assert.ok(nodes(scroll()).some(n => n.props?.children === "Saved"));
   readError = new Error("Offline");
-  assert.ok(nodes(scroll()).some(n => n.props?.children === "Refresh failed"));
   assert.ok(nodes(scroll()).some(n => n.props?.accessibilityLabel === "Retry loading ALECO updates"));
+  assert.ok(nodes(scroll()).some(n => n.props?.accessibilityLabel === "See all ALECO updates"));
   assert.equal(content().props.style.height, largeCardHeight, "offline notices use the heading rather than consuming card space");
   items = [items[1]];
   assert.equal(content().props.style.height, 128, "removing the tallest card shrinks the shared track");
@@ -397,6 +423,8 @@ test("Reports fixtures render without unsupported Hermes Array.toSorted", async 
       filterReportPeriod: (x) => x,
       filterReportTab: (x) => x,
       getReportTabCounts: () => ({ all: 1, open: 1, resolved: 0 }),
+      formatCompactReportDate: () => "Oct 9",
+      groupReportsByRecency: (items) => (items.length ? [{ key: "earlier", title: "Earlier", items }] : []),
     },
     "@/components/floating-app-bar": { appScrollableBottomPadding: () => 112 },
     "@/components/panelui/select": { Select: parts },
@@ -485,6 +513,8 @@ test("Reports replaces one sheet's content, preserves drafts on Back and discard
       filterReportPeriod: (x) => x,
       filterReportTab: (x) => x,
       getReportTabCounts: () => ({ all: 1, open: 1, resolved: 0 }),
+      formatCompactReportDate: () => "Oct 9",
+      groupReportsByRecency: (items) => (items.length ? [{ key: "earlier", title: "Earlier", items }] : []),
     },
     "@/components/panelui/tabs": {
       Tabs: Object.assign(() => null, {
@@ -501,52 +531,45 @@ test("Reports replaces one sheet's content, preserves drafts on Back and discard
   const button = (root, label) =>
     find(
       root,
-      (n) => n.type === "Button" && n.props.accessibilityLabel === label,
+      (n) =>
+        n.type === "Button" &&
+        (n.props.accessibilityLabel === label ||
+          (label === "Report filters" &&
+            typeof n.props.accessibilityLabel === "string" &&
+            n.props.accessibilityLabel.startsWith("Report filters"))),
     );
-  const sheet = (root) => find(root, (n) => n.type === sheetParts);
+  const sheet = (root) => find(root, (n) => n.type === "ReportFiltersSheet");
   let root = render();
   button(root, "Report filters").props.onPress();
   root = render();
   assert.equal(sheet(root).props.open, true);
-  button(root, "Report type").props.onPress();
+  assert.equal(sheet(root).props.defaultSort, "updated");
+  sheet(root).props.onViewChange("type");
   root = render();
-  const picker = find(sheet(root), (n) => n.type === selectParts);
-  // Only the options of the active sheet view are present, never another sheet.
-  assert.equal(picker.props.presentation, "content");
-  assert.equal(
-    nodes(sheet(root)).filter((n) => n.type === sheetParts).length,
-    1,
-  );
-  picker.props.onValueChange("primary");
+  assert.equal(sheet(root).props.view, "type");
+  sheet(root).props.onDraftChange((d) => ({ ...d, type: "primary" }));
   root = render();
-  assert.equal(button(root, "Report type").props.children, "No power");
-  button(root, "Sort by").props.onPress();
+  assert.equal(sheet(root).props.draft.type, "primary");
+  sheet(root).props.onViewChange("sort");
   root = render();
-  find(root, (n) => n.type === "SheetContent").props.onBack();
+  sheet(root).props.onViewChange("filters");
   root = render();
   assert.equal(sheet(root).props.open, true);
-  assert.equal(button(root, "Report type").props.children, "No power");
+  assert.equal(sheet(root).props.draft.type, "primary");
   // Closing before Apply must not make the staged report type an applied filter.
   sheet(root).props.onOpenChange(false);
   root = render();
   button(root, "Report filters").props.onPress();
   root = render();
-  assert.equal(button(root, "Report type").props.children, "All report types");
-  button(root, "Report type").props.onPress();
+  assert.equal(sheet(root).props.draft.type, "all");
+  sheet(root).props.onDraftChange((d) => ({ ...d, type: "primary" }));
   root = render();
-  find(sheet(root), (n) => n.type === selectParts).props.onValueChange(
-    "primary",
-  );
-  root = render();
-  await find(
-    root,
-    (n) => n.type === "Button" && n.props.children === "Apply filters",
-  ).props.onPress();
+  sheet(root).props.onApply();
   root = render();
   assert.equal(sheet(root).props.open, false);
   button(root, "Report filters").props.onPress();
   root = render();
-  assert.equal(button(root, "Report type").props.children, "No power");
+  assert.equal(sheet(root).props.draft.type, "primary");
 });
 test("Appearance opens color themes directly, selection closes and Back leaves the setting unchanged", async () => {
   const h = hooks(),
@@ -567,6 +590,35 @@ test("Appearance opens color themes directly, selection closes and Back leaves t
     "@/hooks/use-consumer-profile": {
       useConsumerProfile: () => ({ profile: null }),
     },
+    "@/i18n/messages": { APP_LOCALE_LABELS: { en: "English", fil: "Filipino (Tagalog)", bcl: "Bikol (Legazpi)" } },
+    "@/i18n/locale-context": {
+      useLocale: () => ({
+        locale: "en",
+        setLocale: async () => {},
+        t: (k) => ({
+          "tabs.account": "Account",
+          "account.sectionSecurity": "Account & security",
+          "account.sectionPreferences": "Preferences",
+          "account.sectionAbout": "About & support",
+          "account.alecoAccounts": "ALECO accounts",
+          "account.changePassword": "Change password",
+          "account.alerts": "Alerts & notifications",
+          "account.appearance": "Appearance",
+          "account.help": "Help & support",
+          "account.privacyTerms": "Privacy & terms",
+          "account.about": "About ALEConnect",
+          "account.signIn": "Sign in",
+          "account.signOut": "Sign out",
+          "account.linkedCount": "linked",
+          "profile.colorTheme": "Color theme",
+          "profile.themeSystem": "System",
+          "profile.themeLight": "Light",
+          "profile.themeDark": "Dark",
+          "common.cancel": "Cancel",
+          "common.language": "Language",
+        })[k] ?? k,
+      }),
+    },
     "@/components/panelui/dialog": {
       Dialog: Object.assign(() => null, {
         Content: "DialogContent",
@@ -585,10 +637,11 @@ test("Appearance opens color themes directly, selection closes and Back leaves t
   assert.equal(nodes(root).filter(n => n.type === sheetParts && n.props.open).length, 1);
   const picker = nodes(root).find(n => n.type === "ThemeSelector");
   assert.equal(picker.props.applyTheme, false);
-  assert.ok(nodes(root).some(n => n.type === "Text" && n.props.children === "Choose your color theme"));
+  assert.ok(nodes(root).some(n => n.type === "Text" && n.props.children === "Color theme"));
   assert.ok(!nodes(root).some(n => n.type === "Button" && n.props.accessibilityLabel === "Color theme"));
   assert.ok(!nodes(root).some(n => n.type === "SheetFooter"));
-  nodes(root).find(n => n.type === "Button" && n.props.accessibilityLabel === "Back to Account").props.onPress();
+  assert.ok(!nodes(root).some(n => n.type === "Button" && n.props.accessibilityLabel === "Close color theme"));
+  nodes(root).find(n => n.type === sheetParts).props.onOpenChange(false);
   assert.deepEqual(updates, []);
   assert.equal(nodes(render()).find(n => n.type === sheetParts).props.open, false);
   root = open();
@@ -814,6 +867,8 @@ test("Reports entry actions open real child routes and preserve detail account c
       filterReportPeriod: (x) => x,
       filterReportTab: (x) => x,
       getReportTabCounts: () => ({ all: 1, open: 1, resolved: 0 }),
+      formatCompactReportDate: () => "Oct 9",
+      groupReportsByRecency: (items) => (items.length ? [{ key: "earlier", title: "Earlier", items }] : []),
     },
     "@/components/panelui/tabs": {
       Tabs: Object.assign(() => null, {
@@ -828,19 +883,21 @@ test("Reports entry actions open real child routes and preserve detail account c
   const header = list.props.ListHeaderComponent;
   nodes(nodes(header).find((n) => n.props.title === "Reports").props.action)
     .find((n) => n.type === "Button").props.onPress();
-  nodes(header)
+  const firstSection = list.props.renderItem({ item: { key: "earlier", title: "Earlier", items: [report] }, index: 0 });
+  nodes(firstSection)
     .find(
       (n) =>
-        n.type === "Button" && n.props.children?.props?.children === "View all",
+        n.type === "Pressable" && n.props.children?.props?.children === "View all",
     )
     .props.onPress();
-  nodes(list.props.renderItem({ item: report, index: 0 }))
-    .find((n) => n.type === "ReportCard").props.onPress();
+  nodes(firstSection)
+    .find((n) => n.props?.report?.id === "r1")
+    .props.onPress();
   assert.deepEqual(visits, [
     "/reports/new",
     {
       pathname: "/reports/list",
-      params: { ...reportBrowseFilter.defaultBrowseFilters, query: "" },
+      params: { ...reportBrowseFilter.defaultBrowseFilters, sort: "updated", query: "" },
     },
     {
       pathname: "/reports/[id]",
@@ -887,6 +944,8 @@ test("report actions follow the keyboard and reserve the measured footer clearan
     "@/components/panelui/text": { Text: "Text" },
     "@/components/preview-label": { PreviewLabel: "Preview" },
     "@/hooks/use-app-colors": { useAppColors: () => ["gray"] },
+    "@/i18n/messages": { APP_LOCALE_LABELS: { en: "English", fil: "Filipino (Tagalog)", bcl: "Bikol (Legazpi)" } },
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (key) => translate("en", key) }) },
   });
   const render = () => {
     h.start();
@@ -959,50 +1018,24 @@ test("Reports stages period/account/status/type filters within one sheet and onl
     nodes(root).find(
       (n) => n.type === "Button" && n.props.accessibilityLabel === label,
     );
+  const sheet = (root) => nodes(root).find((n) => n.type === "ReportFiltersSheet");
   let root = render();
   assert.equal(button(nodes(root).find(n => n.type === "FlatList").props.ListHeaderComponent, "Reporting period"), undefined, "period is hidden from the overview");
   button(root, "Report filters").props.onPress();
   root = render();
-  assert.ok(button(root, "Reporting period"));
-  button(root, "Reporting period").props.onPress();
+  assert.equal(sheet(root).props.open, true);
+  sheet(root).props.onDraftChange((d) => ({ ...d, period: "custom", start: "2026-10-01", end: "2026-10-17" }));
   root = render();
-  nodes(root).find(n => n.props?.accessibilityLabel === "Reporting period" && n.props.onValueChange).props.onValueChange("custom");
-  root = render();
-  const calendar = nodes(root).find(n => n.props?.mode === "range");
-  assert.ok(calendar, "custom range replaces this sheet's content");
-  assert.equal(nodes(root).filter(n => n.type === sheetParts).length, 1);
-  assert.equal(calendar.props.minDate.getFullYear(), 2026);
-  assert.equal(calendar.props.minDate.getMonth(), 0);
-  assert.equal(calendar.props.minDate.getDate(), 1);
-  calendar.props.onSelect({ from: new Date(2026, 9, 1), to: new Date(2026, 9, 17) });
-  root = render();
-  nodes(root).find(n => n.type === "Button" && n.props.children === "Use selected dates").props.onPress();
-  root = render();
-  assert.equal(button(root, "Reporting period").props.children, "2026-10-01 – 2026-10-17");
+  assert.equal(sheet(root).props.draft.period, "custom");
   assert.equal(visits.length, 0, "no route or nested sheet is opened");
-  for (const label of [
-    "Service account",
-    "Report status",
-    "Report type",
-    "Sort by",
-  ])
-    assert.ok(button(root, label), "missing " + label);
-  button(root, "Report status").props.onPress();
-  root = render();
-  const picker = nodes(root).find(
-    (n) => n.type === selectParts && n.props.presentation === "content",
-  );
-  assert.ok(picker);
-  picker.props.onValueChange("resolved");
+  sheet(root).props.onDraftChange((d) => ({ ...d, status: "resolved" }));
   root = render();
   assert.equal(
     nodes(root).find((n) => n.type === "FlatList").props.data.length,
     1,
     "filter must remain staged",
   );
-  nodes(root)
-    .find((n) => n.type === "Button" && n.props.children === "Apply filters")
-    .props.onPress();
+  sheet(root).props.onApply();
   root = render();
   assert.equal(
     nodes(root).find((n) => n.type === "FlatList").props.data.length,
@@ -1116,11 +1149,9 @@ test("Main retains older reports without optional account ids in an account-scop
   let root = render();
   nodes(root).find(n => n.type === "Button" && n.props.accessibilityLabel === "Report filters").props.onPress();
   root = render();
-  nodes(root).find(n => n.type === "Button" && n.props.accessibilityLabel === "Service account").props.onPress();
+  nodes(root).find(n => n.type === "ReportFiltersSheet").props.onDraftChange((d) => ({ ...d, account: "home" }));
   root = render();
-  nodes(root).find(n => n.type === selectParts && n.props.presentation === "content").props.onValueChange("home");
-  root = render();
-  nodes(root).find(n => n.type === "Button" && n.props.children === "Apply filters").props.onPress();
+  nodes(root).find(n => n.type === "ReportFiltersSheet").props.onApply();
   root = render();
   assert.equal(
     nodes(root).find((n) => n.type === "FlatList").props.data.length,

@@ -24,8 +24,8 @@ export function SearchField({
       containerClassName="w-full"
       className={
         compact
-          ? "min-h-11 rounded-xl bg-card text-sm"
-          : "min-h-12 rounded-xl bg-card text-sm"
+          ? "min-h-11 rounded-lg bg-card text-sm"
+          : "min-h-12 rounded-lg bg-card text-sm"
       }
     />
   );

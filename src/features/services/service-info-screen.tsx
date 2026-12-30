@@ -8,13 +8,15 @@ import { Text } from "@/components/panelui/text";
 import { Button } from "@/components/panelui/button";
 import { Card } from "@/components/panelui/card";
 import { openContact } from "@/features/hotlines/contact-card";
+import { useLocale } from "@/i18n/locale-context";
 import { ServiceRow } from "./service-row";
 export function ServiceRequestsScreen() {
+  const { t } = useLocale();
   const router = useRouter();
   const { openFeature } = useGuestAccess();
   return (
     <ReportPage
-      title="Service Requests"
+      title={t("services.requestService")}
       onBack={() =>
         router.canGoBack() ? router.back() : router.replace("/services")
       }
@@ -27,7 +29,7 @@ export function ServiceRequestsScreen() {
           lineHeight: 30,
         }}
       >
-        How can we help?
+        {t("report.requestedAction")}
       </Text>
       <Text muted size="sm">
         Choose the service you need to see where to start.
@@ -51,7 +53,7 @@ export function ServiceRequestsScreen() {
         onPress={() => openFeature("/reports/new", true)}
       />
       <ServiceRow
-        title="Request Connection"
+        title={t("services.connectionTitle")}
         description="Start a new electrical connection"
         icon="account"
         onPress={() => router.push("/services/connection")}
@@ -61,21 +63,23 @@ export function ServiceRequestsScreen() {
         track its progress.
       </Text>
       <Button variant="outline" onPress={() => router.push("/hotlines")}>
-        Contact ALECO
+        {t("auth.contactAleco")}
       </Button>
     </ReportPage>
   );
 }
 export function ConnectionScreen() {
+  const { t } = useLocale();
   const router = useRouter();
-  return <ReportPage title="Request Connection" onBack={() => router.canGoBack() ? router.back() : router.replace("/services")}>
+  return <ReportPage title={t("services.connectionTitle")} onBack={() => router.canGoBack() ? router.back() : router.replace("/services")}>
     <Text weight="semibold" size="lg">Start your new connection</Text>
     <Text muted size="sm">Read ALECO’s official steps, requirements and application forms before applying.</Text>
-    <Button onPress={() => void openContact("https://web.alecoinc.com.ph/newconnection.html")}>Open ALECO connection guide</Button>
+    <Button onPress={() => void openContact("https://web.alecoinc.com.ph/newconnection.html")}>{t("services.openWebsite")}</Button>
     <Text muted size="xs">Opens ALECO’s official website in your browser.</Text>
   </ReportPage>;
 }
 export function ServiceRequestScreen() {
+  const { t } = useLocale();
   const router = useRouter(),
     { kind } = useLocalSearchParams<{ kind: string }>();
   const [service, setService] = useState<ServiceRequestKindMetadata | null>(null);
@@ -98,7 +102,7 @@ export function ServiceRequestScreen() {
         : null;
   return (
     <ReportPage
-      title="Service request"
+      title={t("services.requestService")}
       onBack={() =>
         router.canGoBack()
           ? router.back()
@@ -108,10 +112,10 @@ export function ServiceRequestScreen() {
         title ? (
           <>
             <Button disabled={loading} onPress={() => service ? router.push({ pathname: "/reports/new", params: { serviceRequest: service.kind } }) : router.push("/reports/new")}>
-              {loading ? "Loading service details…" : service ? "Start service request" : "Continue to report"}
+              {loading ? t("common.loading") : service ? t("services.requestService") : t("services.continueToReport")}
             </Button>
             <Button variant="outline" onPress={() => router.push("/hotlines")}>
-              Contact ALECO
+              {t("auth.contactAleco")}
             </Button>
           </>
         ) : undefined
@@ -129,7 +133,7 @@ export function ServiceRequestScreen() {
       </Card>
       {title ? (
         <>
-          {error ? <><Text size="sm" className="text-destructive" accessibilityRole="alert">{error}</Text><Button variant="outline" onPress={() => setRetry(value => value + 1)}>Retry service details</Button></> : null}
+          {error ? <><Text size="sm" className="text-destructive" accessibilityRole="alert">{error}</Text><Button variant="outline" onPress={() => setRetry(value => value + 1)}>{t("common.retry")}</Button></> : null}
           {service?.requirements.map(label => <Text key={label} size="sm">• {label}</Text>)}
           <Text muted size="sm">
             ALECO will review the request using the same fields as a report. A requested date is a preference; consumer services confirms the schedule separately.

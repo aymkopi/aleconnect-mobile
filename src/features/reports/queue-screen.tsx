@@ -12,14 +12,16 @@ import {
   MapPin,
 } from "lucide-react-native";
 import { ReportPage } from "./components/report-page";
+import { NoTicketsYetSpot } from "@/components/brand-icons";
 import { EvidencePhotoViewer } from "./components/evidence-photo-viewer";
 import { Button } from "@/components/panelui/button";
 import { Text } from "@/components/panelui/text";
-import { Badge } from "@/components/panelui/badge";
+import { Micro } from "@/components/panelui/micro";
 import { Select } from "@/components/panelui/select";
 import { BottomSheet } from "@/components/panelui/bottom-sheet";
 import { Spinner } from "@/components/panelui/spinner";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useConsumerAccount } from "@/hooks/use-consumer-account";
 import { useScopedRead } from "@/hooks/use-scoped-read";
@@ -69,9 +71,9 @@ function QueueRow({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}${details ? ", " + details : ""}`}
       onPress={onPress}
-      className="flex-row items-center gap-3 rounded-xl bg-card p-3 min-h-16"
+      className="flex-row items-center gap-3 rounded-lg bg-card p-3 min-h-16"
     >
-      <View className="rounded-xl bg-accent p-2">
+      <View className="rounded-lg bg-accent p-2">
         {icon || <FileText color={primary} size={20} />}
       </View>
       <View className="flex-1 gap-0.5">
@@ -81,13 +83,14 @@ function QueueRow({
         <Text muted size="xs">
           {subtitle}
         </Text>
-        {details ? <Text muted style={{ fontSize: 11, lineHeight: 16 }}>{details}</Text> : null}
+        {details ? <Text size="xs" muted className="leading-4">{details}</Text> : null}
       </View>
       <ChevronRight size={18} color={primary} />
     </Pressable>
   );
 }
 export default function ReportQueueScreen() {
+  const { locale, t } = useLocale();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { session } = useAuthSession();
@@ -384,10 +387,12 @@ export default function ReportQueueScreen() {
           onPress={() => void retry()}
         >
           {presentation.confirmed
-            ? "Received by ALECO"
+            ? locale === "en"
+              ? "Received by ALECO"
+              : t("report.toastSubmitted")
             : presentation.sending
               ? "Sending report…"
-              : "Try again"}
+              : t("common.retry")}
         </Button>
         {presentation.confirmed ? (
           <Button
@@ -419,14 +424,16 @@ export default function ReportQueueScreen() {
           </Button>
         )}
       </>
-    ) : !items.length&&!pendingOutages&&!outageWork.loading ? <Button fullWidth onPress={() => router.push('/reports/new')}>New report</Button> : undefined;
+    ) : !items.length&&!pendingOutages&&!outageWork.loading ? <Button fullWidth onPress={() => router.push('/reports/new')}>{t("report.newTitle")}</Button> : undefined;
   const sheetTitle =
     sheet === "diagnostic"
         ? copied
-          ? "Copied"
+          ? t("common.copied")
           : "Support details"
         : sheet === "discard"
-          ? "Discard this saved report?"
+          ? locale === "en"
+            ? "Discard this saved report?"
+            : t("report.discardDraft")
           : sheet === "account"
             ? "Saved account"
             : sheet === "location"
@@ -436,7 +443,7 @@ export default function ReportQueueScreen() {
                 : "Fixture states";
   return (
     <ReportPage
-      title={id ? "Saved report" : "Saved"}
+      title={id ? "Pending report" : t("report.pendingTitle")}
       onBack={back}
       footer={footer}
       headerAction={
@@ -457,29 +464,29 @@ export default function ReportQueueScreen() {
       }
     >
       {feedback?.scope === scope ? (
-        <View className="rounded-xl bg-card p-3">
+        <View className="rounded-lg bg-card p-3">
           <Text size="sm" accessibilityRole="alert">
             {feedback.text}
           </Text>
         </View>
       ) : null}
       {PANELUI_PREVIEW && !fixtures ? (
-        <View className="rounded-xl bg-card p-3 gap-1">
+        <View className="rounded-lg bg-card p-3 gap-1">
           <Text weight="semibold" size="sm">
-            Preview; device queue protected
+            Preview mode — saved reports are protected
           </Text>
           <Text muted size="sm">
-            Replay, retry and discard are paused. Turn on fixture data to test
+            Sending and removing are paused here. Turn on visual fixtures to test
             these actions safely.
           </Text>
         </View>
       ) : null}
       {id && !selected ? (
-        <View className="rounded-xl bg-card p-4 gap-3">
-          <Text weight="semibold">Saved report unavailable</Text>
+        <View className="rounded-lg bg-card p-4 gap-3">
+          <Text weight="semibold">Pending report unavailable</Text>
           <Text muted size="sm">
-            This copy is no longer in your current consumer’s queue. Open Sent
-            reports to confirm an ALECO reference.
+            This draft isn’t linked to your current account. Open Sent reports
+            to confirm your ALECO reference.
           </Text>
           <Button
             variant="outline"
@@ -493,16 +500,33 @@ export default function ReportQueueScreen() {
           <Text weight="semibold" size="lg">
             {selected.title}
           </Text>
-          <View className="rounded-xl bg-card p-3 gap-2">
-            <View className="flex-row items-center gap-2">
-              <Badge variant={presentation.variant}>{presentation.label}</Badge>
-              {presentation.sending ? <Spinner size="sm" /> : null}
-            </View>
-            {!presentation.sending ? <Text size="sm" accessibilityRole={selected.lastError ? 'alert' : undefined}>{presentation.description}</Text> : null}
-            <Text muted size="xs">
-              Saved {formatManilaDateTime(selected.createdAt)}
-            </Text>
-          </View>
+          <Micro
+            floating={false}
+            defaultExpanded={Boolean(selected.lastError) || !presentation.sending}
+            tone={
+              selected.status === "submitted"
+                ? "success"
+                : selected.lastError
+                  ? "destructive"
+                  : presentation.sending
+                    ? "info"
+                    : "warning"
+            }
+          >
+            <Micro.Summary
+              icon={presentation.sending ? <Spinner size="sm" /> : undefined}
+              label={presentation.label}
+              detail={formatManilaDateTime(selected.createdAt)}
+            />
+            <Micro.Content>
+              {presentation.sending ? (
+                <Micro.Progress value={60} accessibilityLabel="Sending pending report" />
+              ) : null}
+              <Micro.Description accessibilityRole={selected.lastError ? "alert" : undefined}>
+                {presentation.description}
+              </Micro.Description>
+            </Micro.Content>
+          </Micro>
           <QueueRow
             title="Account"
             subtitle={accountLabel}
@@ -566,7 +590,7 @@ export default function ReportQueueScreen() {
         </>
       ) : (
         <>
-          {!items.length&&!pendingOutages&&!outageWork.loading ? <View className="gap-2"><Text weight="semibold" size="lg">No saved items</Text><Text muted size="sm">{!session&&!fixtures?'Sign in to view saved items.':'Reports saved offline will appear here.'}</Text></View> : null}
+          {!items.length&&!pendingOutages&&!outageWork.loading ? <View className="items-center gap-2 py-4"><NoTicketsYetSpot size={80} /><Text weight="semibold" size="lg">{t("report.pendingEmpty")}</Text><Text muted size="sm" className="text-center">{!session&&!fixtures?'Sign in to view pending reports.':t("report.pendingEmptyBody")}</Text></View> : null}
           <SavedOutageAcknowledgements scope={outageScope} accountLabels={Object.fromEntries((accountContext?.accounts??[]).map(account=>[account.id,account.registeredName+(account.accountNumber?' · •••• '+account.accountNumber.slice(-4):'')]))}/>
           {items.map((item) => (
             <QueueRow
@@ -700,8 +724,8 @@ export default function ReportQueueScreen() {
                     <Text muted>No photos were saved.</Text>
                   )}
                   <Text muted size="sm">
-                    Prepared photos are retained with this report. This queue
-                    does not support replacing or editing them.
+                    Prepared photos are kept safely with this report. To swap a
+                    photo, remove this draft and create a new report.
                   </Text>
                 </>
               ) : null
@@ -738,11 +762,11 @@ export default function ReportQueueScreen() {
                 onPress={() => void copyDiagnostic()}
                 disabled={!selected}
               >
-                Copy support reference
+                {locale === "en" ? "Copy support reference" : t("report.copyRef")}
               </Button>
             ) : (
               <Button fullWidth variant="outline" onPress={() => setSheet("")}>
-                Done
+                {t("common.done")}
               </Button>
             )}
           </BottomSheet.Footer>

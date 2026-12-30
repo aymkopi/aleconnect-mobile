@@ -126,11 +126,11 @@ const exitingBottom = exitKeyframe(ENTER_OFFSET);
 
 const toastVariants = tv({
   slots: {
-    root: 'w-full flex-row items-start gap-3 rounded-2xl px-4 py-3.5 shadow-none',
-    indicator: 'pt-px',
-    content: 'flex-1 gap-0.5',
-    title: 'text-sm font-medium',
-    description: 'text-sm text-muted-foreground',
+    root: 'w-full min-h-[52px] flex-row items-center gap-3 rounded-2xl px-4 py-3 shadow-none',
+    indicator: 'items-center justify-center shrink-0',
+    content: 'flex-1 justify-center gap-0.5',
+    title: 'text-sm font-medium leading-5',
+    description: 'text-sm leading-5 text-muted-foreground',
   },
   variants: {
     variant: {
@@ -276,15 +276,15 @@ const ToastClose = ({ className, ...props }: ToastCloseProps) => {
   const color = useCSSVariable('--color-muted-foreground');
 
   return (
-    <View className={cn('pt-px', className)} {...props}>
+    <View className={cn('items-center justify-center shrink-0', className)} {...props}>
       <Button
         variant="ghost"
         size="icon"
         accessibilityLabel="Dismiss notification"
-        className="h-6 w-6 rounded-full"
+        className="h-8 w-8 rounded-full"
         onPress={hide}
       >
-        <XIcon size={14} color={typeof color === 'string' ? color : undefined} />
+        <XIcon size={16} color={typeof color === 'string' ? color : undefined} />
       </Button>
     </View>
   );

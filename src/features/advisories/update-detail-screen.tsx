@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   CalendarClock,
   ChevronRight,
+  ExternalLink,
   MapPin,
   Phone,
   ShieldCheck,
@@ -15,6 +16,7 @@ import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { BottomSheet } from "@/components/panelui/bottom-sheet";
 import { Field } from "@/components/panelui/field";
+import { Separator } from "@/components/panelui/separator";
 import { DataState, DataNotice } from "@/components/data-state";
 import { EmptyState } from "@/components/panelui/empty-state";
 import { toast } from "@/components/panelui/toast";
@@ -35,6 +37,8 @@ import {
 import {
   formatManilaDateTime,
   formatManilaAdvisoryInterruptionRange,
+  MANILA_LOCALE,
+  MANILA_TIME_ZONE,
 } from "@/utils/manila-time";
 import {
   updateTopicLabel,
@@ -44,9 +48,53 @@ import {
   readUpdate,
   safePublicUrl,
 } from "./presentation";
+import { useLocale } from "@/i18n/locale-context";
 import { detailFixture } from "./detail-fixtures";
 import { PublicUpdatePhotos } from "./public-update-photos";
 import { AdvisoryReminderSection } from "./advisory-reminder-section";
+
+function formatOccurrenceRange(
+  date: string,
+  startTime: string | null,
+  endDate?: string | null,
+  endTime?: string | null,
+  timeTbaLabel = "Time to be announced",
+) {
+  const iso = startTime
+    ? `${date}T${startTime}:00+08:00`
+    : `${date}T00:00:00+08:00`;
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) {
+    return `${date}${startTime ? ` · ${startTime}` : ` · ${timeTbaLabel}`}${endTime ? ` – ${endTime}` : ""}`;
+  }
+  const day = new Intl.DateTimeFormat(MANILA_LOCALE, {
+    timeZone: MANILA_TIME_ZONE,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+  if (!startTime) return `${day} · ${timeTbaLabel}`;
+  const timeFmt = new Intl.DateTimeFormat(MANILA_LOCALE, {
+    timeZone: MANILA_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const startLabel = timeFmt.format(parsed);
+  if (!endTime) return `${day} · ${startLabel}`;
+  const endDateStr = endDate ?? date;
+  const endMs = Date.parse(`${endDateStr}T${endTime}:00+08:00`);
+  if (!Number.isFinite(endMs)) return `${day} · ${startLabel} – ${endTime}`;
+  const endLabel = timeFmt.format(endMs);
+  if (endDateStr === date) return `${day} · ${startLabel} – ${endLabel}`;
+  const endDay = new Intl.DateTimeFormat(MANILA_LOCALE, {
+    timeZone: MANILA_TIME_ZONE,
+    month: "short",
+    day: "numeric",
+  }).format(endMs);
+  return `${day}, ${startLabel} – ${endDay}, ${endLabel}`;
+}
 
 export default function AdvisoryDetailScreen() {
   return <UpdateDetailScreen kind="advisory" />;
@@ -54,19 +102,33 @@ export default function AdvisoryDetailScreen() {
 export function PostDetailScreen() {
   return <UpdateDetailScreen kind="facebook_post" />;
 }
+
 function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
-  const params = useLocalSearchParams<{ id?: string; preview?: string }>(),
-    router = useRouter();
-  const id = typeof params.id === "string" ? params.id : "",
-    preview = typeof params.preview === "string" ? params.preview : undefined;
-  const { session, isLoading } = useAuthSession(),
-    { accountContext, selectedServiceAccountId } = useConsumerAccount(),
-    { publicFixtures: fixtures } = useVisualPreview();
+  const { t } = useLocale();
+  const params = useLocalSearchParams<{ id?: string; preview?: string }>();
+  const router = useRouter();
+  const id = typeof params.id === "string" ? params.id : "";
+  const preview =
+    typeof params.preview === "string" ? params.preview : undefined;
+  const { session, isLoading } = useAuthSession();
+  const { accountContext, selectedServiceAccountId } = useConsumerAccount();
+  const { publicFixtures: fixtures } = useVisualPreview();
   const { guest, requestSignIn } = useGuestAccess();
-  const reminderScope = useMemo(() => session && accountContext && selectedServiceAccountId ? ({ principalId: session.user.id, identityUserId: accountContext.identityUserId, accessRevision: accountContext.accessRevision, serviceAccountId: selectedServiceAccountId }) : null, [session, accountContext, selectedServiceAccountId]);
-  const [areas, setAreas] = useState(fixtures && preview === "areas"),
-    [query, setQuery] = useState("");
-  const [foreground, primary] = useAppColors(["foreground", "primary"]);
+  const reminderScope = useMemo(
+    () =>
+      session && accountContext && selectedServiceAccountId
+        ? {
+            principalId: session.user.id,
+            identityUserId: accountContext.identityUserId,
+            accessRevision: accountContext.accessRevision,
+            serviceAccountId: selectedServiceAccountId,
+          }
+        : null,
+    [session, accountContext, selectedServiceAccountId],
+  );
+  const [areas, setAreas] = useState(fixtures && preview === "areas");
+  const [query, setQuery] = useState("");
+  const [primary] = useAppColors(["primary"]);
   const options = {
     userId: session?.user.id ?? "guest",
     publicOnly: !session,
@@ -115,7 +177,9 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
       : null
     : read.data?.item;
   const signIn = !fixtures && !!read.data?.signIn;
-  useEffect(() => { if (guest && signIn) requestSignIn("/advisories", "advisory"); }, [guest, signIn, requestSignIn]);
+  useEffect(() => {
+    if (guest && signIn) requestSignIn("/advisories", "advisory");
+  }, [guest, signIn, requestSignIn]);
   const busy = fixtures
     ? preview === "loading"
     : isLoading || (read.busy && !read.data);
@@ -128,8 +192,11 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
     router.canGoBack() ? router.back() : router.replace("/advisories");
   const { refresh: retry, refreshing } = useManualRefresh(
     "advisories",
-    fixtures ? "fixture" : accountContext?.identityUserId ?? session?.user.id ?? "guest",
-    () => fixtures ? router.setParams({ preview: undefined }) : read.reload(true),
+    fixtures
+      ? "fixture"
+      : (accountContext?.identityUserId ?? session?.user.id ?? "guest"),
+    () =>
+      fixtures ? router.setParams({ preview: undefined }) : read.reload(true),
     !fixtures && read.busy,
   );
   const advisory = item?.kind === "advisory" ? item : null;
@@ -137,12 +204,31 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
   const post = item?.kind === "facebook_post" ? item : null;
   const title =
     advisory?.title || post?.message.split(/[.!?\n]/)[0] || "ALECO update";
-  const pageTitle = kind === "advisory" ? "Advisory" : "From ALECO";
+  const pageTitle = kind === "advisory" ? "Advisory" : t("home.fromAleco");
   const body = advisory?.content ?? post?.message ?? "";
+  const showScheduleSection = Boolean(
+    advisory &&
+      (advisory.occurrences?.length ||
+        schedule ||
+        ["scheduled_outage", "unscheduled_outage", "maintenance"].includes(
+          advisory.type ?? "",
+        )),
+  );
+  const hasPostLink = Boolean(post?.permalink && safePublicUrl(post.permalink));
+
   return (
-    <ReportPage title={pageTitle} onBack={back} refreshing={refreshing} onRefresh={retry}>
+    <ReportPage
+      title={pageTitle}
+      onBack={back}
+      refreshing={refreshing}
+      onRefresh={retry}
+    >
       {busy ? (
-        <DataState loading loadingLayout="detail" title="Loading this ALECO update" />
+        <DataState
+          loading
+          loadingLayout="detail"
+          title={t("home.loadingUpdates")}
+        />
       ) : signIn ? (
         <EmptyState variant="card">
           <EmptyState.Title>Sign in to see your updates</EmptyState.Title>
@@ -150,35 +236,56 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
             Advisories are matched to the service accounts you can access.
           </EmptyState.Description>
           <EmptyState.Content>
-            <Button onPress={() => requestSignIn("/advisories", "advisory")}>Sign in</Button>
+            <Button onPress={() => requestSignIn("/advisories", "advisory")}>
+              {t("auth.welcomeSignIn")}
+            </Button>
             <Button variant="outline" onPress={back}>
-              Back to advisories
+              {t("advisories.backToList")}
             </Button>
           </EmptyState.Content>
         </EmptyState>
       ) : unavailable ? (
         <EmptyState variant="card">
-          <EmptyState.Title>This update is unavailable</EmptyState.Title>
+          <EmptyState.Title>{t("advisories.unavailableTitle")}</EmptyState.Title>
           <EmptyState.Description>
-            It may have ended, been withdrawn, or no longer be available to your
-            account.
+            {t("advisories.unavailableBody")}
           </EmptyState.Description>
           <EmptyState.Content>
             <Button onPress={() => router.replace("/advisories")}>
-              Back to advisories
+              {t("advisories.backToList")}
             </Button>
           </EmptyState.Content>
         </EmptyState>
       ) : (
         <>
-          {error ? item ? <DataNotice title="Could not refresh this update" description="The last update loaded for this account remains visible. Refresh to check for changes." actionLabel="Refresh update" busy={read.busy} onAction={retry} /> : <DataState title="This update couldn’t load" description="Reconnect and retry to get the latest notice." actionLabel="Try again" onAction={retry} /> : null}
+          {error ? (
+            item ? (
+              <DataNotice
+                title="Could not refresh this update"
+                description="The last update loaded for this account remains visible. Refresh to check for changes."
+                actionLabel={t("common.refresh")}
+                busy={read.busy}
+                onAction={retry}
+              />
+            ) : (
+              <DataState
+                title={t("home.updatesFailed")}
+                description={t("home.updatesFailedBody")}
+                actionLabel={t("common.retry")}
+                onAction={retry}
+              />
+            )
+          ) : null}
           {item ? (
             <>
               {read.data?.isStale || (fixtures && preview === "offline") ? (
                 <Text muted size="sm" accessibilityRole="alert">
-                  Saved post. Reconnect and refresh for the latest information.
+                  {kind === "advisory"
+                    ? t("advisories.savedAdvisory")
+                    : t("advisories.savedNotice")}
                 </Text>
               ) : null}
+
               {post?.photos.length ? (
                 <PublicUpdatePhotos
                   photos={post.photos}
@@ -186,156 +293,191 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
                   hero
                 />
               ) : null}
+
               {advisory ? (
-                <Card
-                  className="rounded-xl p-4 gap-3 bg-card shadow-none"
-                >
+                <View className="gap-2">
                   <View className="flex-row flex-wrap items-center gap-2">
-                    <Badge
-                      variant={
-                        advisory.type === "restoration"
-                          ? "success"
-                          : "secondary"
-                      }
-                    >
-                      {advisory.type === "general" && advisory.topic ? updateTopicLabel(advisory.topic) : advisoryTypeLabel(advisory.type)}
-                    </Badge>
+                    {!(
+                      advisory.type === "unscheduled_outage" &&
+                      /^unscheduled\s+(outage|interruption)/i.test(title)
+                    ) &&
+                    !(
+                      advisory.type === "scheduled_outage" &&
+                      /^scheduled\s+(outage|interruption)/i.test(title)
+                    ) ? (
+                      <Badge
+                        variant={
+                          advisory.type === "restoration"
+                            ? "success"
+                            : "secondary"
+                        }
+                        className="rounded-full px-2.5 py-0.5"
+                        labelClassName="text-xs font-medium leading-4"
+                      >
+                        {advisory.type === "general" && advisory.topic
+                          ? updateTopicLabel(advisory.topic)
+                          : advisoryTypeLabel(advisory.type)}
+                      </Badge>
+                    ) : null}
                     {["high", "critical"].includes(advisory.severity) ? (
-                      <Badge variant="destructive">Important</Badge>
+                      <Badge
+                        variant="destructive"
+                        className="rounded-full px-2.5 py-0.5"
+                        labelClassName="text-xs font-medium leading-4"
+                      >
+                        {t("advisories.important")}
+                      </Badge>
                     ) : null}
                   </View>
                   <Text
+                    size="2xl"
+                    weight="bold"
                     accessibilityRole="header"
-                    style={{
-                      fontFamily: "PlusJakartaSans_700Bold",
-                      fontSize: 22,
-                      lineHeight: 30,
-                    }}
+                    className="leading-8"
                   >
                     {title}
                   </Text>
-                  {advisory.controlNumber ? (
-                    <Text muted size="sm">
-                      Control no. {advisory.controlNumber}
-                    </Text>
-                  ) : null}
-                  {schedule && !advisory.occurrences?.length ? (
-                    <View className="gap-1">
-                      <Text size="sm" weight="semibold">
-                        {schedule.label}
-                      </Text>
-                      <View className="flex-row items-start gap-2">
-                        <CalendarClock size={18} color={foreground} />
-                        <Text size="sm" className="flex-1">
-                          {schedule.label === "Restored at"
-                            ? formatManilaDateTime(schedule.start!)
-                            : (formatManilaAdvisoryInterruptionRange(
-                                schedule.start,
-                                schedule.end,
-                              ) ?? "Schedule not announced")}
-                        </Text>
-                      </View>
-                      {schedule.label === "Interruption schedule" &&
-                      !schedule.end ? (
-                        <Text muted size="sm">
-                          No restoration estimate has been announced.
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : !advisory.occurrences?.length && [
-                      "scheduled_outage",
-                      "unscheduled_outage",
-                      "maintenance",
-                    ].includes(advisory.type ?? "") ? (
-                    <Text size="sm">
-                      No interruption schedule has been announced.
-                    </Text>
-                  ) : null}
                   <Text muted size="xs">
-                    Published {formatManilaDateTime(advisory.publishedAt)} (Philippine time)
+                    {[
+                      advisory.controlNumber || null,
+                      `${t("advisories.published")} ${formatManilaDateTime(advisory.publishedAt)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </Text>
-                  {reminderScope && advisory.occurrences?.length ? <AdvisoryReminderSection key={`${advisory.id}:${reminderScope.identityUserId}:${reminderScope.serviceAccountId}:${reminderScope.accessRevision}`} advisoryId={advisory.id} occurrences={advisory.occurrences} scope={reminderScope} available={accountContext?.capabilities.advisoryReminders === true} /> : advisory.occurrences?.map(row => <Text key={row.id} size="sm">{row.date}{row.startTime ? ` · ${row.startTime}` : ' · Time to be announced'}{row.status === 'cancelled' ? ' · Cancelled' : ''}</Text>)}
-                </Card>
+                </View>
               ) : (
                 <View className="gap-2">
-                  <Badge variant="info" className="self-start">
+                  <Badge
+                    variant="info"
+                    className="self-start rounded-full px-2.5 py-0.5"
+                    labelClassName="text-xs font-medium leading-4"
+                  >
                     {updateTopicLabel(item.topic)}
                   </Badge>
                   <Text
+                    size="2xl"
+                    weight="bold"
                     accessibilityRole="header"
-                    style={{
-                      fontFamily: "PlusJakartaSans_600SemiBold",
-                      fontSize: 24,
-                      lineHeight: 34,
-                    }}
+                    className="leading-8"
                   >
                     {title}
                   </Text>
-                  <Text size="sm" weight="medium">{post?.pageName || "ALECO"}</Text>
-                  <Text muted size="xs">{formatManilaDateTime(item.publishedAt)}</Text>
+                  <Text muted size="xs">
+                    {[
+                      post?.pageName || "ALECO",
+                      formatManilaDateTime(item.publishedAt),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
                 </View>
               )}
-              {advisory?.audience ? (
+
+              {showScheduleSection && advisory ? (
                 <View className="gap-2">
-                  <Text
-                    weight="semibold"
-                    style={{ fontSize: 18, lineHeight: 26 }}
-                  >
-                    Affected areas
+                  <Text size="base" weight="semibold" className="leading-snug">
+                    {schedule?.label === "Restored at"
+                      ? schedule.label
+                      : t("advisories.officialSchedule")}
                   </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="View affected audience"
-                    onPress={() => {
-                      setQuery("");
-                      setAreas(true);
-                    }}
-                    className="rounded-xl bg-card p-4 flex-row items-center gap-2"
-                  >
-                    <MapPin size={18} color={primary} />
-                    <View className="flex-1 gap-1">
-                      <Text weight="semibold" size="sm">
-                        {advisory.audience}
-                      </Text>
-                      <Text muted size="xs">
-                        Check who this advisory is for
-                      </Text>
-                    </View>
-                    <ChevronRight size={18} color={primary} />
-                  </Pressable>
+                  <View className="overflow-hidden rounded-lg bg-card">
+                    {reminderScope && advisory.occurrences?.length ? (
+                      <AdvisoryReminderSection
+                        key={`${advisory.id}:${reminderScope.identityUserId}:${reminderScope.serviceAccountId}:${reminderScope.accessRevision}`}
+                        advisoryId={advisory.id}
+                        occurrences={advisory.occurrences}
+                        scope={reminderScope}
+                        available={
+                          accountContext?.capabilities.advisoryReminders === true
+                        }
+                      />
+                    ) : advisory.occurrences?.length ? (
+                      advisory.occurrences.map((row, index) => (
+                        <View key={row.id}>
+                          {index > 0 ? (
+                            <View className="px-4">
+                              <Separator />
+                            </View>
+                          ) : null}
+                          <View className="flex-row items-center gap-3 px-4 py-3.5">
+                            <CalendarClock size={18} color={primary} />
+                            <Text size="sm" weight="medium" className="flex-1">
+                              {formatOccurrenceRange(
+                                row.date,
+                                row.startTime,
+                                row.endDate,
+                                row.endTime,
+                                t("advisories.timeTba"),
+                              )}
+                              {row.status === "cancelled" ? " · Cancelled" : ""}
+                            </Text>
+                          </View>
+                        </View>
+                      ))
+                    ) : schedule ? (
+                      <View className="gap-1.5 px-4 py-3.5">
+                        <View className="flex-row items-center gap-3">
+                          <CalendarClock size={18} color={primary} />
+                          <Text size="sm" weight="medium" className="flex-1">
+                            {schedule.label === "Restored at"
+                              ? formatManilaDateTime(schedule.start!)
+                              : (formatManilaAdvisoryInterruptionRange(
+                                  schedule.start,
+                                  schedule.end,
+                                ) ?? t("advisories.noSchedule"))}
+                          </Text>
+                        </View>
+                        {schedule.label === "Interruption schedule" &&
+                        !schedule.end ? (
+                          <Text muted size="xs" className="pl-7">
+                            {t("advisories.noEstimate")}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : (
+                      <View className="px-4 py-3.5">
+                        <Text size="sm" muted>
+                          {t("advisories.noSchedule")}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 </View>
               ) : null}
+
               <View className="gap-2">
-                <Card className="rounded-xl shadow-none">
-                  <Card.Content className="p-4 gap-3">
-                    {advisory ? <Text weight="semibold" size="sm">Message from ALECO</Text> : null}
-                    {body.trim() ? (
-                      body
-                        .split(/\n\s*\n/)
-                        .filter(Boolean)
-                        .map((paragraph, index) => (
-                          <Text
-                            key={index}
-                            style={{ fontSize: 16, lineHeight: 24 }}
-                            selectable
-                          >
-                            {paragraph}
-                          </Text>
-                        ))
-                    ) : (
-                      <Text muted>
-                        No additional message was included in this update.
-                      </Text>
-                    )}
-                  </Card.Content>
-                </Card>
+                <Text size="base" weight="semibold" className="leading-snug">
+                  {advisory
+                    ? t("advisories.messageFromAleco")
+                    : "Details"}
+                </Text>
+                <View className="rounded-lg bg-card p-4 gap-3">
+                  {body.trim() ? (
+                    body
+                      .split(/\n\s*\n/)
+                      .filter(Boolean)
+                      .map((paragraph, index) => (
+                        <Text
+                          key={index}
+                          size="base"
+                          className="leading-6"
+                          selectable
+                        >
+                          {paragraph}
+                        </Text>
+                      ))
+                  ) : (
+                    <Text muted size="sm">
+                      No additional message was included in this update.
+                    </Text>
+                  )}
+                </View>
               </View>
+
               {advisory?.photos?.length ? (
                 <View className="gap-2">
-                  <Text
-                    weight="semibold"
-                    style={{ fontSize: 18, lineHeight: 26 }}
-                  >
+                  <Text size="base" weight="semibold" className="leading-snug">
                     Photos from ALECO
                   </Text>
                   <PublicUpdatePhotos
@@ -344,6 +486,92 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
                   />
                 </View>
               ) : null}
+
+              <View className="overflow-hidden rounded-lg bg-card">
+                {advisory?.audience ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="View affected audience"
+                      onPress={() => {
+                        setQuery("");
+                        setAreas(true);
+                      }}
+                      className="flex-row items-center gap-3 px-4 py-3.5"
+                      style={{ minHeight: 54 }}
+                    >
+                      <MapPin size={18} color={primary} />
+                      <View className="flex-1 gap-0.5 min-w-0">
+                        <Text size="xs" muted>
+                          {t("advisories.affectedAreas")}
+                        </Text>
+                        <Text weight="semibold" size="sm">
+                          {advisory.audience}
+                        </Text>
+                        <Text muted size="xs">
+                          {t("advisories.checkAffected")}
+                        </Text>
+                      </View>
+                      <ChevronRight size={16} color={primary} />
+                    </Pressable>
+                    <View className="px-4">
+                      <Separator />
+                    </View>
+                  </>
+                ) : null}
+                {hasPostLink ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Open original post"
+                      onPress={() =>
+                        void Linking.openURL(post!.permalink!).catch(() =>
+                          toast.show({
+                            variant: "destructive",
+                            label:
+                              "Could not open the original post. Please try again.",
+                          }),
+                        )
+                      }
+                      className="flex-row items-center gap-3 px-4 py-3.5"
+                      style={{ minHeight: 54 }}
+                    >
+                      <ExternalLink size={18} color={primary} />
+                      <View className="flex-1 gap-0.5 min-w-0">
+                        <Text size="sm" weight="medium">
+                          Open original post
+                        </Text>
+                        <Text size="xs" muted>
+                          View on Facebook
+                        </Text>
+                      </View>
+                      <ChevronRight size={16} color={primary} />
+                    </Pressable>
+                    <View className="px-4">
+                      <Separator />
+                    </View>
+                  </>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("auth.contactAleco")}
+                  onPress={() => router.push("/hotlines")}
+                  className="flex-row items-center gap-3 px-4 py-3.5"
+                  style={{ minHeight: 54 }}
+                >
+                  <Phone size={18} color={primary} />
+                  <View className="flex-1 gap-0.5 min-w-0">
+                    <Text size="sm" weight="medium">
+                      {t("auth.contactAleco")}
+                    </Text>
+                    <Text size="xs" muted>
+                      Emergency and service hotlines
+                    </Text>
+                  </View>
+                  <ChevronRight size={16} color={primary} />
+                </Pressable>
+              </View>
+
               {advisory &&
               [
                 "scheduled_outage",
@@ -352,8 +580,8 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
                 "weather_advisory",
                 "restoration",
               ].includes(advisory.type ?? "") ? (
-                <Card className="rounded-xl p-4 gap-2 bg-primary/10 shadow-none">
-                  <View className="flex-row gap-2 items-center">
+                <View className="rounded-lg bg-info-soft p-4 gap-3">
+                  <View className="flex-row gap-2.5 items-center">
                     <ShieldCheck size={18} color={primary} />
                     <Text weight="semibold" size="sm">
                       {advisory.type === "restoration"
@@ -361,7 +589,7 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
                         : "Keep your household safe"}
                     </Text>
                   </View>
-                  <Text size="sm">
+                  <Text size="sm" className="leading-5">
                     {advisory.type === "restoration"
                       ? "Report an issue if your service is still affected. This helps ALECO check your specific concern."
                       : "Stay away from damaged lines and electrical equipment. Contact ALECO for service concerns; use emergency services for immediate danger."}
@@ -375,36 +603,14 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
                       Report an issue
                     </Button>
                   ) : null}
-                </Card>
+                </View>
               ) : null}
-              {post?.permalink && safePublicUrl(post.permalink) ? (
-                <Button
-                  variant="outline"
-                  onPress={() =>
-                    void Linking.openURL(post.permalink!).catch(() =>
-                      toast.show({
-                        variant: "destructive",
-                        label:
-                          "Could not open the original post. Please try again.",
-                      }),
-                    )
-                  }
-                >
-                  Open original post
-                </Button>
-              ) : null}
-              <Button
-                variant="outline"
-                onPress={() => router.push("/hotlines")}
-              >
-                <Phone size={18} color={foreground} />
-                <Text>Contact ALECO</Text>
-              </Button>
+
               <Button
                 variant="ghost"
                 onPress={() => router.replace("/advisories")}
               >
-                View all updates
+                {t("common.viewAll")}
               </Button>
             </>
           ) : null}
@@ -420,40 +626,50 @@ function UpdateDetailScreen({ kind }: { kind: MobilePublicUpdate["kind"] }) {
             description="As published by ALECO"
           />
           <BottomSheet.Body contentContainerStyle={{ gap: 12 }}>
+            {advisory?.audience ? (
+              <Card className="rounded-lg p-3 gap-1 shadow-none">
+                <Text muted size="xs">
+                  Covers
+                </Text>
+                <Text weight="semibold" size="sm">
+                  {advisory.audience}
+                </Text>
+              </Card>
+            ) : null}
             <Field>
-              <Field.Label>Find your area or feeder</Field.Label>
+              <Field.Label>Check if a name appears above</Field.Label>
               <SearchField
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search the published audience"
               />
               <Field.Description>
-                Search this advisory’s audience. Your pin or address does not
-                change who receives it.
+                Matches words in the summary above. Broad areas like a whole
+                city include all barangays inside them.
               </Field.Description>
             </Field>
-            {advisory?.audience
-              ?.toLocaleLowerCase()
-              .includes(query.trim().toLocaleLowerCase()) ? (
-              <Card className="rounded-xl p-3 gap-1 shadow-none">
-                <Text weight="semibold" size="sm">
-                  {advisory.audience}
+            {query.trim() ? (
+              advisory?.audience
+                ?.toLocaleLowerCase()
+                .includes(query.trim().toLocaleLowerCase()) ? (
+                <Text size="sm" className="text-primary">
+                  “{query.trim()}” is mentioned in this notice.
                 </Text>
-                <Text muted size="xs">
-                  Published audience. Service availability is confirmed by
-                  ALECO
+              ) : (
+                <Text muted size="sm">
+                  Not listed by name above. Check if your barangay falls under “
+                  {advisory?.audience}” or contact ALECO.
                 </Text>
-              </Card>
+              )
             ) : (
-              <Text muted size="sm">
-                No match in the published audience. Contact ALECO if you are
-                unsure.
+              <Text muted size="xs">
+                Service availability is confirmed by ALECO.
               </Text>
             )}
           </BottomSheet.Body>
           <BottomSheet.Footer>
             <Button fullWidth onPress={() => setAreas(false)}>
-              Back to advisory
+              {t("advisories.backToList")}
             </Button>
           </BottomSheet.Footer>
         </BottomSheet.Content>

@@ -53,6 +53,10 @@ export type ReportQueueItem = {
   lastErrorStatus?: number | null;
   lastErrorCode?: string | null;
   receiptUncertain?: boolean;
+  pendingUpload?: {
+    draftId: string;
+    uploads: { key: string; uploadUrl: string; uploaded: boolean }[];
+  } | null;
   ticketId: string | null;
   ticketNumber: string | null;
   title: string;
@@ -169,6 +173,7 @@ export async function enqueueReport(input: ReportQueueInput) {
 async function submitQueuedReport(item: ReportQueueItem, authToken: string) {
   const previouslyUncertain = reportReceiptIsUncertain(item);
   let finalSubmitAttempted = false;
+  let latestUploadState: ReportQueueItem["pendingUpload"] = item.pendingUpload ?? null;
   const submitting: ReportQueueItem = {
     ...item,
     status: "submitting",
@@ -203,24 +208,50 @@ async function submitQueuedReport(item: ReportQueueItem, authToken: string) {
       ? { ...submitting, ...accessDecision.scope }
       : submitting;
     if (accessDecision.legacyUpgraded) await replaceQueueItem(freshItem);
-    const { draftId, uploads } = await createEvidenceUploads(
-      freshItem.evidence.length,
-      { serviceAccountId: freshItem.serviceAccountId, accessRevision: freshItem.accessRevision },
-      authToken,
-    );
+    let uploadState = freshItem.pendingUpload &&
+      freshItem.pendingUpload.uploads.length === freshItem.evidence.length
+      ? freshItem.pendingUpload
+      : null;
+    if (!uploadState) {
+      const created = await createEvidenceUploads(
+        freshItem.evidence.length,
+        { serviceAccountId: freshItem.serviceAccountId, accessRevision: freshItem.accessRevision },
+        authToken,
+      );
+      uploadState = {
+        draftId: created.draftId,
+        uploads: created.uploads.map((upload) => ({ ...upload, uploaded: false })),
+      };
+      if (freshItem.evidence.length > 0) {
+        latestUploadState = uploadState;
+        await replaceQueueItem({ ...freshItem, pendingUpload: uploadState });
+      }
+    }
+    const { draftId, uploads } = uploadState;
+    let uploadProgress = uploadState;
+    latestUploadState = uploadProgress;
     await mapWithConcurrency(uploads, 2, async (upload, index) => {
+      if (upload.uploaded) return;
       const photo = freshItem.evidence[index];
       if (!photo) throw new Error("A queued evidence photo is missing.");
       await uploadEvidenceToR2(
         upload.uploadUrl,
         await readEvidencePhoto(photo.uri),
       );
+      uploadProgress = {
+        draftId,
+        uploads: uploadProgress.uploads.map((entry, entryIndex) =>
+          entryIndex === index ? { ...entry, uploaded: true } : entry,
+        ),
+      };
+      latestUploadState = uploadProgress;
+      await replaceQueueItem({ ...freshItem, pendingUpload: uploadProgress });
     });
     // Older queued drafts included the retired generic description field.
     // Strip it so retries use only the category/type-specific fields.
     const { description: _legacyDescription, ...payload } =
       item.payload as typeof item.payload & { description?: unknown };
-    await replaceQueueItem({ ...freshItem, receiptUncertain: true });
+    await replaceQueueItem({ ...freshItem, pendingUpload: uploadProgress, receiptUncertain: true });
     finalSubmitAttempted = true;
     const ticket = await submitComplaint(
       {
@@ -270,6 +301,9 @@ async function submitQueuedReport(item: ReportQueueItem, authToken: string) {
     const retryable = !accessFailure && (!(error instanceof ApiRequestError) || error.retryable);
     const failure = error instanceof ApiRequestError ? error : {};
     const rejected = error instanceof ApiRequestError && !error.outcomeUnknown && [400, 401, 403, 404, 413, 422, 429].includes(error.status ?? 0);
+    const uploadExpired = error instanceof ApiRequestError &&
+      ((error.phase === "evidence upload" && [400, 403, 404, 410].includes(error.status ?? 0)) ||
+        (error.phase === "final submit" && /draft|upload|evidence/i.test(error.message ?? "") && [400, 404, 410].includes(error.status ?? 0)));
     const lastError = reportFailureMessage({ ...failure, message: error instanceof Error ? error.message : null });
     const failed: ReportQueueItem = {
       ...submitting,
@@ -282,6 +316,7 @@ async function submitQueuedReport(item: ReportQueueItem, authToken: string) {
         error instanceof ApiRequestError ? (error.requestId ?? null) : null,
       lastErrorStatus: error instanceof ApiRequestError ? error.status ?? null : null,
       lastErrorCode: error instanceof ApiRequestError ? error.code ?? null : null,
+      pendingUpload: uploadExpired ? null : latestUploadState,
       receiptUncertain: previouslyUncertain || (finalSubmitAttempted && !rejected),
     };
     await replaceQueueItem(failed);
@@ -305,21 +340,22 @@ export async function syncReportQueue(scope: string | ReportQueueScope) {
     const items = await listReportQueue(scope);
     const results: ReportQueueItem[] = [];
     for (const item of items.reverse()) {
-      results.push(
-        item.status === "queued"
-          ? await submitQueuedReport(item, authToken)
-          : item,
-      );
+      const next = item.status === "queued"
+        ? await submitQueuedReport(item, authToken)
+        : item;
+      results.push(next);
+      // Stop immediately when the server invalidates this session token.
+      if (next.lastErrorStatus === 401) break;
     }
     return results;
   });
 }
 
-export async function retryQueuedReport(id: string) {
+export async function retryQueuedReport(id: string, scope?: string | ReportQueueScope) {
   await runQueueMutation(queueStorageKey, async () => {
     const items = await readQueue();
     const item = items.find((entry) => entry.id === id);
-    if (!item || item.status === "submitting" || item.status === "submitted" || item.nonRetryable) {
+    if (!item || !queueItemVisibleToScope(item, scope) || item.status === "submitting" || item.status === "submitted" || item.nonRetryable) {
       return;
     }
     await writeQueue(
@@ -331,6 +367,8 @@ export async function retryQueuedReport(id: string) {
               lastError: null,
               lastErrorPhase: null,
               diagnosticId: null,
+              lastErrorStatus: null,
+              lastErrorCode: null,
               updatedAt: new Date().toISOString(),
             }
           : entry,
@@ -339,12 +377,12 @@ export async function retryQueuedReport(id: string) {
   });
 }
 
-export async function removeQueuedReport(id: string) {
+export async function removeQueuedReport(id: string, scope?: string | ReportQueueScope) {
   let evidenceId: string | null = null;
   await runQueueMutation(queueStorageKey, async () => {
     const items = await readQueue();
     const item = items.find((entry) => entry.id === id);
-    if (!item) return;
+    if (!item || !queueItemVisibleToScope(item, scope)) return;
     if (activeSubmissions.has(item.id) || item.status === "submitting" || item.status !== 'submitted' && reportReceiptIsUncertain(item)) throw new Error('Submission is still being confirmed. Try again.');
     if (item.status !== "submitted") evidenceId = item.id;
     await writeQueue(items.filter((entry) => entry.id !== id));

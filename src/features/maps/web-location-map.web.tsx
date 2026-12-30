@@ -85,14 +85,26 @@ export const WebLocationMap = forwardRef<WebMapHandle, WebLocationMapProps>(
             maxBounds: initial.current.maxBounds,
             minZoom: initial.current.minZoom,
             maxZoom: initial.current.maxZoom,
-            attributionControl: { compact: true },
+            attributionControl: false,
           });
+          value.addControl(new gl.AttributionControl({ compact: true }));
+          const collapseAttribution = () => {
+            const details = container.current?.querySelector(
+              ".maplibregl-ctrl-attrib",
+            );
+            if (!details) return;
+            details.removeAttribute("open");
+            details.classList.remove("maplibregl-compact-show");
+          };
+          collapseAttribution();
+          requestAnimationFrame(collapseAttribution);
           map.current = value;
           markerClass.current = gl.Marker;
           updatePuck();
           value.once("load", () => {
             loaded = true;
             clearTimeout(timeout);
+            collapseAttribution();
             if (active) callbacks.current.onReady?.();
           });
           value.on("error", () => {

@@ -6,6 +6,7 @@ import { Button } from "@/components/panelui/button";
 import { Dialog } from "@/components/panelui/dialog";
 import { ReportPage } from "@/features/reports/components/report-page";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { useLocale } from "@/i18n/locale-context";
 import { setupConsumerIdentity, clearEmailSetupDismissal } from "@/services/consumer-identity";
 import { createApiRequestId } from "@/services/api";
 import { PasswordRequirements } from "@/features/auth/password-requirements";
@@ -27,6 +28,7 @@ function EmailSetup({ identity }: { identity: ProfileIdentity }) {
   const router = useRouter(),
     current = useProfileTask(identity),
     { session, refreshSession } = useAuthSession();
+  const { t } = useLocale();
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [confirmation, setConfirmation] = useState(""),
@@ -122,18 +124,27 @@ function EmailSetup({ identity }: { identity: ProfileIdentity }) {
   return (
     <>
       <ReportPage
-        title={done ? "Email sign-in ready" : "Set up email sign-in"}
+        title={done ? "Email sign-in ready" : t("profile.emailSetupTitle")}
         onBack={back}
         footer={
-          <Button
-            disabled={!done && (!supported || !password)}
-            loading={busy}
-            onPress={() =>
-              done ? router.replace("/profile/accounts") : review ? void save() : next()
-            }
-          >
-            {done ? "Back to accounts" : review ? "Confirm email setup" : "Review email setup"}
-          </Button>
+          done ? (
+            <>
+              <Button onPress={() => router.replace("/home")}>
+                {t("profile.goToHome")}
+              </Button>
+              <Button variant="outline" onPress={() => router.replace("/profile/accounts")}>
+                {t("profile.manageAccounts")}
+              </Button>
+            </>
+          ) : (
+            <Button
+              disabled={!supported || !password}
+              loading={busy}
+              onPress={() => (review ? void save() : next())}
+            >
+              {review ? "Confirm email setup" : "Review email setup"}
+            </Button>
+          )
         }
       >
         {done ? (
@@ -156,30 +167,30 @@ function EmailSetup({ identity }: { identity: ProfileIdentity }) {
                 title="Email verification unavailable"
                 description="Verified email setup is not enabled by this server. Keep using account-number sign-in or contact ALECO for help."
               />
-            ) : !identity.fixture ? (
+            ) : !identity.fixture && __DEV__ ? (
               <ProfileNotice
-                title="Test verification environment"
-                description="This server permits test email verification. A real verified-email service is required before public release."
+                title="Dev mode verification"
+                description="Email verification is simulated in this development build."
               />
             ) : null}
             {review ? (
-              <View className="gap-3 rounded-xl bg-card p-4">
+              <View className="gap-3 rounded-lg bg-card p-4">
                 <DetailRow label="Email sign-in" value={email.trim().toLowerCase()} />
                 <DetailRow label="New password" value="Entered securely" />
                 <DetailRow
                   label="ALECO account"
-                  value={
-                    "••" +
-                    identity.account.accounts
-                      .find((a) => a.id === identity.account.defaultServiceAccountId)
-                      ?.accountNumber?.slice(-4)
-                  }
+                  value={(() => {
+                    const num = identity.account.accounts.find(
+                      (a) => a.id === identity.account.defaultServiceAccountId,
+                    )?.accountNumber;
+                    return num ? `••${num.slice(-4)}` : "Number unavailable";
+                  })()}
                 />
               </View>
             ) : (
               <>
                 <ProfileField
-                  label="Email address"
+                  label={t("auth.emailAddress")}
                   Icon={Mail}
                   value={email}
                   onChangeText={setEmail}
@@ -199,7 +210,7 @@ function EmailSetup({ identity }: { identity: ProfileIdentity }) {
                   editable={!busy}
                   maxLength={128}
                   autoComplete="new-password"
-                  description="Your service-account password stays separate."
+                  description="You’ll use this new password when signing in with email."
                 />
                 <ProfileField label="Confirm password" secret value={confirmation}
                   onChangeText={setConfirmation} editable={!busy} maxLength={128}
@@ -212,7 +223,7 @@ function EmailSetup({ identity }: { identity: ProfileIdentity }) {
               disabled={busy}
               onPress={() => router.push("/profile/help" as Href)}
             >
-              Contact ALECO
+              {t("auth.contactAleco")}
             </Button>
           </>
         )}

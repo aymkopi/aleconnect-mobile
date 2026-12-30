@@ -13,13 +13,14 @@ export function ReportStatusBadge({ status }: { status: unknown }) {
   );
   return (
     <Badge
-      size="xs"
       variant="secondary"
-      className="rounded px-2 py-0.5"
+      className="rounded-full px-2.5 py-0.5"
       style={{ backgroundColor: colors.background }}
     >
       <Text
-        className="text-[11px] leading-[14px] font-medium"
+        size="xs"
+        weight="medium"
+        className="leading-4"
         style={{ color: colors.foreground }}
       >
         {consumerTicketStatusLabel(status)}

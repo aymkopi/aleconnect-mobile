@@ -16,12 +16,12 @@ export function AuthPasswordField({ label, description, ...props }:
   const disabled = props.editable === false;
   return <View className="gap-1">
     <Label isDisabled={disabled}><Label.Text style={{
-      fontFamily: "Inter_600SemiBold", fontSize: 13, lineHeight: 20,
+      fontFamily: "Inter_600SemiBold", fontSize: 14, lineHeight: 20,
     }}>{label}</Label.Text></Label>
     <InputGroup isDisabled={disabled}>
       <InputGroup.Prefix isDecorative><Lock size={18} color={muted} /></InputGroup.Prefix>
       <InputGroup.Input {...props} disabled={disabled} accessibilityLabel={label}
-        className="rounded-xl bg-card" autoCapitalize="none" autoCorrect={false}
+        className="rounded-lg bg-card" autoCapitalize="none" autoCorrect={false}
         secureTextEntry={!show}
         style={{ height: 48, fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 20 }} />
       <InputGroup.Suffix>

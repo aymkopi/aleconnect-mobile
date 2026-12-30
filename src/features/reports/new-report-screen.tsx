@@ -8,6 +8,8 @@ import { useAppGuide } from "@/context/app-guide-context";
 import { toast } from "@/components/panelui/toast";
 import {
   Check,
+  ChevronRight,
+  Home,
   MapPin,
   LocateFixed,
   TriangleAlert,
@@ -19,7 +21,9 @@ import { Card } from "@/components/panelui/card";
 import { Field } from "@/components/panelui/field";
 import { FileUpload, type FileUploadFile } from "@/components/panelui/file-upload";
 import { Input } from "@/components/panelui/input";
+import { Micro } from "@/components/panelui/micro";
 import { Select } from "@/components/panelui/select";
+import { Separator } from "@/components/panelui/separator";
 import { SearchField } from "@/components/search-field";
 import { filterComplaintOptions } from "./issue-search";
 import { RadioGroup } from "@/components/panelui/radio-group";
@@ -74,6 +78,7 @@ import {
   buildFixtureEvidence,
 } from "./creation-fixtures";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useConsumerAccount } from "@/hooks/use-consumer-account";
 import { useConsumerProfile } from "@/hooks/use-consumer-profile";
@@ -90,15 +95,20 @@ import {
   saveReportDraft,
 } from "@/services/report-draft-storage";
 import {
+  resolveReportCategoryIcon,
+  resolveReportTypeIcon,
+  shortenReportTypeDescription,
+} from "@/components/brand-icons";
+import {
   EditRow,
   Heading,
-  categoryIcons,
   draftHasContent,
   fixtureImages,
   stepLabels,
 } from "./components/new-report-sections";
 
 export default function NewReportScreen() {
+  const { locale, t } = useLocale();
   const { serviceRequest: requestedServiceKind } = useLocalSearchParams<{serviceRequest?: string}>();
   const preselectedService = useRef("");
   const { guide, stopGuide } = useAppGuide();
@@ -411,7 +421,14 @@ export default function NewReportScreen() {
   const outageRead=useScopedRead(shouldCheckOutage?outageScopeKey:null,()=>outageCapture.current.read(outageScopeKey,outageScope));
   const errors = validateReportForm(form, category, type, meta),
     stepErrors = creationStepErrors(step, errors, accountReady);
-  const summaryErrors = step === 5 ? [] : stepErrors.filter(message => step !== 3 || message !== errors.purok);
+  const summaryErrors =
+    step === 5
+      ? []
+      : stepErrors.filter((message) => {
+          if (step === 3 && message === errors.purok) return false;
+          if (step === 2 && issueView === "type" && message === errors.typeId) return false;
+          return true;
+        });
   const readyPhotos = form.photoUploads.filter(
     (photo) => photo.status === "ready",
   );
@@ -713,7 +730,7 @@ export default function NewReportScreen() {
     }
     if (submissionMode === "disabled") {
       setSubmitError(
-        "Queue replay is paused in this preview. Enable visual fixtures in Account to simulate submission.",
+        "Sending is paused in this preview. Enable visual fixtures in Account to simulate submission.",
       );
       return;
     }
@@ -838,7 +855,7 @@ export default function NewReportScreen() {
                   form.photoUploads.findIndex((item) => item.id === photo.id),
                 );
             }}
-            className="flex-1 rounded-xl overflow-hidden bg-muted items-center justify-center"
+            className="flex-1 rounded-lg overflow-hidden bg-muted items-center justify-center"
           >
             {photo ? (
               <Image
@@ -905,7 +922,7 @@ export default function NewReportScreen() {
           : multiline
             ? "What happened, when did it start, and what is affected?"
             : key === "currentRegisteredName" ? "Name currently on the account" : "Name to register on the account"}
-        containerClassName="rounded-xl"
+        containerClassName="rounded-lg"
       />
       <Text size="xs" muted className="text-right">
         {form[key].length} /{" "}
@@ -920,11 +937,9 @@ export default function NewReportScreen() {
 
   if (!fixtures && (authLoading || !session))
     return (
-      <ReportPage title="New report">
+      <ReportPage title={t("report.newTitle")}>
         {authLoading ? (
-          <View accessibilityLabel="Checking sign-in">
-            <Spinner />
-          </View>
+          <ContentSkeleton layout="form" count={1} label="Checking sign-in" />
         ) : (
           <View className="gap-3">
             <Text weight="semibold" size="lg">
@@ -933,7 +948,7 @@ export default function NewReportScreen() {
             <Text muted>
               Use your ALECO account to report an issue and follow its progress.
             </Text>
-            <Button onPress={() => router.push({ pathname: "/sign-in", params: { returnTo: "/reports/new" } })}>Sign in</Button>
+            <Button onPress={() => router.push({ pathname: "/sign-in", params: { returnTo: "/reports/new" } })}>{t("auth.signInTitle")}</Button>
           </View>
         )}
       </ReportPage>
@@ -973,28 +988,51 @@ export default function NewReportScreen() {
             <Button variant="secondary" onPress={() => setSubmitting(false)}>
               Back to review
             </Button>
-          ) : <Button variant="secondary" disabled={submissionPhase === "saving"} onPress={() => leave()}>Back to reports</Button>
+          ) : <Button variant="secondary" disabled={submissionPhase === "saving"} onPress={() => leave()}>{t("report.backToReports")}</Button>
         }
       >
-        <View className="flex-1 items-center justify-center px-4 gap-3">
-          <Spinner />
-          <Text weight="semibold">
-            {submissionPhase === "saving"
-              ? "Saving your report on this device"
-              : submissionPhase === "sending"
-                ? "Sending your saved report"
-                : "Checking ticket confirmation"}
-          </Text>
-          <Text muted size="sm" className="text-center">
-            Once saved, you can return to Reports while submission finishes. Your evidence stays in the queue if the connection changes.
-          </Text>
+        <View className="flex-1 items-center justify-center px-4 gap-4">
+          <Micro floating={false} expanded tone="info" style={{ alignSelf: "stretch" }}>
+            <Micro.Summary
+              icon={<Spinner size="sm" />}
+              label={
+                submissionPhase === "saving"
+                  ? "Saving report on phone"
+                  : submissionPhase === "sending"
+                    ? "Sending report"
+                    : "Checking confirmation"
+              }
+              detail={
+                submissionPhase === "saving"
+                  ? "33%"
+                  : submissionPhase === "sending"
+                    ? "68%"
+                    : "92%"
+              }
+            />
+            <Micro.Content>
+              <Micro.Progress
+                value={
+                  submissionPhase === "saving"
+                    ? 33
+                    : submissionPhase === "sending"
+                      ? 68
+                      : 92
+                }
+                accessibilityLabel="Report submission progress"
+              />
+              <Micro.Description>
+                Once saved, you can return to Reports while we finish sending. Your photos and report stay safely saved on this phone if your signal drops.
+              </Micro.Description>
+            </Micro.Content>
+          </Micro>
         </View>
       </ReportPage>
     );
   return (
     <>
       <ReportPage
-        title="New report"
+        title={t("report.newTitle")}
         onBack={requestClose}
         step={{ current: step, total: 6, label: stepLabels[step - 1] }}
         guideReport={!metaLoading && !metaError && !stale}
@@ -1017,7 +1055,7 @@ export default function NewReportScreen() {
                     editingReview ? "Back to review" : "Previous step"
                   }
                 >
-                  Back
+                  {t("common.back")}
                 </Button>
               ) : null}
               <Button
@@ -1027,10 +1065,10 @@ export default function NewReportScreen() {
                 onPress={continueStep}
               >
                 {editingReview
-                  ? "Save changes"
+                  ? t("report.saveChanges")
                   : step === 6
-                    ? "Submit report"
-                    : "Continue"}
+                    ? t("report.submit")
+                    : t("common.continue")}
               </Button>
             </View>
           </>
@@ -1039,14 +1077,14 @@ export default function NewReportScreen() {
         {metaLoading ? (
           <ContentSkeleton layout="form" count={2} label="Loading report form" />
         ) : metaError ? (
-          <View className="gap-3 rounded-xl bg-card p-4">
+          <View className="gap-3 rounded-lg bg-card p-4">
             <Text accessibilityRole="alert">{metaError}</Text>
             <Button onPress={() => setMetaRetry((current) => current + 1)}>
-              Retry
+              {locale === "en" ? "Retry" : t("common.retry")}
             </Button>
           </View>
         ) : stale ? (
-          <View className="gap-3 rounded-xl bg-card p-4">
+          <View className="gap-3 rounded-lg bg-card p-4">
             <Text weight="semibold">Account access changed</Text>
             <Text muted size="sm">
               This draft cannot be sent with another login or changed account
@@ -1072,8 +1110,8 @@ export default function NewReportScreen() {
           <>
             {step === 1 ? (
               <>
-                <Heading description="Choose the service account connected to this issue.">
-                  Which ALECO account?
+                <Heading description={t("report.stepAccountDesc")}>
+                  {t("report.stepAccount")}
                 </Heading>
                 <RadioGroup variant="card" value={accountId ?? undefined} onValueChange={selectAccount}
                   disabled={submitting || pickerBusy} accessibilityLabel="ALECO service account">
@@ -1088,12 +1126,7 @@ export default function NewReportScreen() {
                   </Text>
                 ) : null}
                 {profileLoading || accountLoading ? (
-                  <View className="flex-row items-center gap-2">
-                    <Spinner size="sm" />
-                    <Text muted size="sm">
-                      Loading account details
-                    </Text>
-                  </View>
+                  <ContentSkeleton layout="selection" count={1} label="Loading account details" />
                 ) : profileError && (!profile || !isConsumerReadTransportError(profileError)) ? (
                   <>
                     <Text
@@ -1133,22 +1166,26 @@ export default function NewReportScreen() {
                 <Heading
                   description={
                     issueView === "category"
-                      ? "Select a category to continue."
-                      : "Select a report type to continue."
+                      ? t("report.stepIssueCategoryDesc")
+                      : t("report.stepIssueTypeDesc")
                   }
                 >
                   {issueView === "category"
-                    ? "What’s the issue?"
+                    ? t("report.stepIssue")
                     : category
                       ? formatComplaintCategoryTitle(category.title)
                       : "Select type"}
                 </Heading>
-                <SearchField value={issueQuery} onChangeText={setIssueQuery} placeholder="Search categories and report types" />
+                <SearchField value={issueQuery} onChangeText={setIssueQuery} placeholder={t("report.searchIssues")} />
                 {!(issueView === "category" ? options.categories.length : options.types.length) && issueQuery.trim() ? <Text muted size="sm" accessibilityLiveRegion="polite">No matching issues. Try another word or clear the search.</Text> : null}
                 {issueView === "category" ? (
-                  <View className="flex-row flex-wrap" style={{ gap: 12 }}>
-                    {options.categories.map((item) => {
-                      const Icon = categoryIcons[meta.categories.indexOf(item) % categoryIcons.length];
+                  <View className="flex-row flex-wrap justify-between" style={{ rowGap: 10 }}>
+                    {options.categories.map((item, idx) => {
+                      const Icon = resolveReportCategoryIcon(item.title);
+                      const isSelected = form.categoryId === item.id;
+                      const isOrphanLast =
+                        options.categories.length % 2 === 1 &&
+                        idx === options.categories.length - 1;
                       return (
                         <Pressable
                           key={item.id}
@@ -1160,19 +1197,21 @@ export default function NewReportScreen() {
                             );
                           }}
                           accessibilityRole="radio"
-                          accessibilityState={{
-                            checked: form.categoryId === item.id,
+                          accessibilityState={{ checked: isSelected }}
+                          className={`rounded-lg px-3 py-3 ${isOrphanLast ? "flex-row items-center gap-3" : "gap-2.5"} ${isSelected ? "bg-accent" : "bg-card"}`}
+                          style={{
+                            width: isOrphanLast ? "100%" : "48.4%",
+                            minHeight: isOrphanLast ? 70 : 108,
                           }}
-                          className={`rounded-xl p-4 gap-3 ${form.categoryId === item.id ? "bg-accent" : "bg-card"}`}
-                          style={{ width: "48%", minHeight: 106 }}
                         >
-                          <Icon
-                            size={24}
-                            color={
-                              form.categoryId === item.id ? primary : muted
-                            }
-                          />
-                          <Text size="sm" weight="semibold">
+                          <Icon size={40} />
+                          <Text
+                            size="sm"
+                            weight="semibold"
+                            numberOfLines={2}
+                            className={isOrphanLast ? "flex-1" : undefined}
+                            style={{ lineHeight: 18 }}
+                          >
                             {formatComplaintCategoryTitle(item.title)}
                           </Text>
                         </Pressable>
@@ -1185,20 +1224,78 @@ export default function NewReportScreen() {
                       required
                       invalid={attempted && Boolean(errors.typeId)}
                     >
-                      <Field.Label>Report type</Field.Label>
-                      <RadioGroup
-                        className="gap-3"
-                        variant="card" value={form.typeId} onValueChange={id => selectIssue(form.categoryId, id)}
-                        accessibilityLabel="Report type"
+                      <Field.Label>{t("report.typeLabel")}</Field.Label>
+                      <View
+                        className="gap-2.5"
+                        accessibilityRole="radiogroup"
+                        accessibilityLabel={t("report.typeLabel")}
                       >
-                        {options.types.map(item => <RadioGroup.Item key={item.id} value={item.id} label={item.title} description={item.description ?? undefined}
-                          accessibilityHint={editingReview ? "Select, then press Continue to return to review" : "Select, then press Continue to choose the issue location"} />)}
+                        {options.types.map((item) => {
+                          const TypeIcon = resolveReportTypeIcon(
+                            item.title,
+                            category.title,
+                          );
+                          const isSelected = form.typeId === item.id;
+                          const shortDesc = shortenReportTypeDescription(
+                            item.title,
+                            item.description,
+                          );
+                          return (
+                            <Pressable
+                              key={item.id}
+                              onPress={() => selectIssue(form.categoryId, item.id)}
+                              accessibilityRole="radio"
+                              accessibilityState={{ checked: isSelected }}
+                              accessibilityHint={
+                                editingReview
+                                  ? "Select, then press Continue to return to review"
+                                  : "Select, then press Continue to choose the issue location"
+                              }
+                              className={`rounded-lg px-3.5 py-3 flex-row items-center gap-3 ${isSelected ? "bg-accent" : "bg-card"}`}
+                              style={{ minHeight: 74 }}
+                            >
+                              <TypeIcon size={42} />
+                              <View className="flex-1 gap-0.5">
+                                <Text size="sm" weight="semibold" style={{ lineHeight: 19 }}>
+                                  {item.title}
+                                </Text>
+                                {shortDesc ? (
+                                  <Text size="xs" muted style={{ lineHeight: 16 }}>
+                                    {shortDesc}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              <View
+                                style={{
+                                  width: 22,
+                                  height: 22,
+                                  borderRadius: 11,
+                                  borderWidth: 2,
+                                  borderColor: isSelected ? primary : muted,
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                {isSelected ? (
+                                  <View
+                                    style={{
+                                      width: 10,
+                                      height: 10,
+                                      borderRadius: 5,
+                                      backgroundColor: primary,
+                                    }}
+                                  />
+                                ) : null}
+                              </View>
+                            </Pressable>
+                          );
+                        })}
                         {!types.length ? (
                           <Text size="sm" muted>
                             No report types are available for this category. Choose another category or refresh the form.
                           </Text>
                         ) : null}
-                      </RadioGroup>
+                      </View>
                       {attempted && errors.typeId ? (
                         <Field.Error>{errors.typeId}</Field.Error>
                       ) : null}
@@ -1207,7 +1304,7 @@ export default function NewReportScreen() {
                       variant="ghost"
                       onPress={() => { setIssueView("category"); setIssueQuery(""); }}
                     >
-                      Change category
+                      {t("report.changeCategory")}
                     </Button>
                   </>
                 ) : null}
@@ -1215,16 +1312,72 @@ export default function NewReportScreen() {
             ) : null}
             {step === 3 ? (
               <>
-                <Heading>Where is the issue?</Heading>
+                <Heading>{t("report.stepLocation")}</Heading>
                 <HazardSafetyCard
                   visible={isElectricalHazardCategory(
                     `${category?.title ?? ""} ${type?.title ?? ""}`,
                   )}
                 />
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: form.useHomeAddress }}
-                  onPress={() => {
+                {form.latitude != null && form.longitude != null ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Choose location on the full map"
+                    onPress={() => { setLocateOnOpen(false); setMapOpen(true); }}
+                    className="relative rounded-lg overflow-hidden"
+                  >
+                    <View pointerEvents="none">
+                      <StaticLocationMap
+                        latitude={form.latitude}
+                        longitude={form.longitude}
+                        label={address}
+                        height={196}
+                        fixture={fixtures}
+                      />
+                    </View>
+                    <View
+                      pointerEvents="none"
+                      className="flex-row items-center gap-1 rounded-full bg-background/90 px-3 py-1.5"
+                      style={{ position: "absolute", top: 10, right: 10 }}
+                    >
+                      <MapPin size={14} color={primary} />
+                      <Text size="xs" weight="semibold">
+                        Adjust pin
+                      </Text>
+                    </View>
+                  </Pressable>
+                ) : null}
+                <View className="overflow-hidden rounded-lg bg-card">
+                  <View className="gap-1.5 px-4 py-3.5">
+                    <Text size="xs" muted>
+                      Issue location
+                    </Text>
+                    <Text weight="semibold" size="base" className="leading-5">
+                      {address || "Choose the location on the map"}
+                    </Text>
+                    <View className="flex-row items-center gap-1.5 pt-0.5">
+                      {form.locationVerified ? (
+                        <Check size={14} color={primary} />
+                      ) : (
+                        <TriangleAlert size={14} color={danger} />
+                      )}
+                      <Text
+                        size="xs"
+                        weight="medium"
+                        className={form.locationVerified ? "text-primary" : "text-destructive"}
+                      >
+                        {form.locationVerified
+                          ? "Confirmed within Albay"
+                          : "Needs confirmation on the map"}
+                      </Text>
+                    </View>
+                  </View>
+                  <View className="px-4">
+                    <Separator />
+                  </View>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: form.useHomeAddress }}
+                    onPress={() => {
                     if (form.useHomeAddress) {
                       manualLocation.current = manualLocation.current ?? {};
                       setForm((current) => ({
@@ -1270,49 +1423,72 @@ export default function NewReportScreen() {
                       }));
                     }
                   }}
-                  className="flex-row items-center gap-3 rounded-xl bg-card p-4"
-                >
-                  <View
-                    className={`h-5 w-5 rounded items-center justify-center ${form.useHomeAddress ? "bg-primary" : "bg-control"}`}
+                    className="flex-row items-center gap-3 px-4 py-3.5"
+                    style={{ minHeight: 54 }}
                   >
-                    {form.useHomeAddress ? (
-                      <Check size={14} color={primaryForeground} />
-                    ) : null}
-                  </View>
-                  <Text size="sm">Use my saved Home Address</Text>
-                </Pressable>
-                {form.latitude != null && form.longitude != null ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Choose location on the full map" onPress={() => { setLocateOnOpen(false); setMapOpen(true); }}>
-                  <View pointerEvents="none"><StaticLocationMap
-                    latitude={form.latitude}
-                    longitude={form.longitude}
-                    label={address}
-                    height={200}
-                    fixture={fixtures}
-                  /></View>
+                    <Home size={18} color={form.useHomeAddress ? primary : muted} />
+                    <View className="flex-1 gap-0.5 min-w-0">
+                      <Text size="sm" weight="medium">
+                        {t("report.useHomeAddress")}
+                      </Text>
+                      <Text size="xs" muted numberOfLines={1}>
+                        Fill in the saved address from this account
+                      </Text>
+                    </View>
+                    <View
+                      className={`h-5 w-5 rounded items-center justify-center ${form.useHomeAddress ? "bg-primary" : "bg-control"}`}
+                    >
+                      {form.useHomeAddress ? (
+                        <Check size={14} color={primaryForeground} />
+                      ) : null}
+                    </View>
                   </Pressable>
-                ) : null}
-                <View className="gap-2 rounded-xl bg-card p-4">
-                  <Text size="xs" muted>
-                    Issue location
-                  </Text>
-                  <Text weight="semibold" size="sm">
-                    {address || "Choose the location on the map"}
-                  </Text>
-                  <Text muted size="xs">
-                    {form.locationVerified
-                      ? "Location confirmed within Albay"
-                      : "Location needs confirmation"}
-                  </Text>
+                  <View className="px-4">
+                    <Separator />
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Search map"
+                    onPress={() => { setLocateOnOpen(false); setMapOpen(true); }}
+                    className="flex-row items-center gap-3 px-4 py-3.5"
+                    style={{ minHeight: 54 }}
+                  >
+                    <MapPin size={18} color={primary} />
+                    <View className="flex-1 gap-0.5 min-w-0">
+                      <Text size="sm" weight="medium">
+                        Search map
+                      </Text>
+                      <Text size="xs" muted>
+                        Search a place or move the pin
+                      </Text>
+                    </View>
+                    <ChevronRight size={16} color={primary} />
+                  </Pressable>
+                  <View className="px-4">
+                    <Separator />
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="My location"
+                    onPress={() => { setLocateOnOpen(true); setMapOpen(true); }}
+                    className="flex-row items-center gap-3 px-4 py-3.5"
+                    style={{ minHeight: 54 }}
+                  >
+                    <LocateFixed size={18} color={primary} />
+                    <View className="flex-1 gap-0.5 min-w-0">
+                      <Text size="sm" weight="medium">
+                        My location
+                      </Text>
+                      <Text size="xs" muted>
+                        Use your device’s current GPS position
+                      </Text>
+                    </View>
+                    <ChevronRight size={16} color={primary} />
+                  </Pressable>
                 </View>
-                <View className="flex-row gap-3">
-                  <Button className="flex-1" variant="secondary" size="sm" startContent={<MapPin size={16} color={primary} />} onPress={() => { setLocateOnOpen(false); setMapOpen(true); }}>
-                    Search map
-                  </Button>
-                  <Button className="flex-1" variant="secondary" size="sm" startContent={<LocateFixed size={16} color={primary} />} onPress={() => { setLocateOnOpen(true); setMapOpen(true); }}>
-                    My location
-                  </Button>
-                </View>
+                <Text size="xs" weight="medium" muted className="px-0.5 pt-1">
+                  Address details
+                </Text>
                 <Input
                   label="Purok / street"
                   isRequired
@@ -1333,7 +1509,7 @@ export default function NewReportScreen() {
             {step === 4 ? (
               <>
                 {form.serviceRequestKind ? <ServiceRequestFields kind={form.serviceRequestKind} requirements={meta.serviceRequestKinds?.find(item => item.kind === form.serviceRequestKind)?.requirements} requestedDate={form.requestedServiceDate ?? ""} onChange={value => setForm(current => ({ ...current, requestedServiceDate: value }))} error={attempted ? errors.requestedServiceDate : undefined} disabled={submitting} /> : null}
-                <Heading>Describe the issue</Heading>
+                <Heading>{locale === "en" ? "Describe the issue" : t("report.stepDetails")}</Heading>
                 {textField(
                   "categoryDescription",
                   category?.descriptionLabel ?? "Description",
@@ -1362,12 +1538,12 @@ export default function NewReportScreen() {
                     )}
                   </>
                 ) : null}
-                {textField("desiredAction", "Action Desired")}
+                {textField("desiredAction", t("report.requestedAction"))}
               </>
             ) : null}
             {step === 5 ? (
               <>
-                <Heading>Add photos</Heading>
+                <Heading>{t("report.stepPhotos")}</Heading>
                 {attempted && errors.evidence ? (
                   <Card className="flex-row items-start gap-2 bg-destructive-subtle p-3" accessibilityRole="alert">
                     <TriangleAlert size={18} color={danger} />
@@ -1395,7 +1571,7 @@ export default function NewReportScreen() {
                     </Select>
                   </Field>
                 ) : null}
-                <View className="gap-3 rounded-xl bg-card p-4">
+                <View className="gap-3 rounded-lg bg-card p-4">
                   <Text size="sm" weight="semibold">
                     Attach {reportLimits.evidenceMin}–{reportLimits.evidenceMax}{" "}
                     photos
@@ -1417,9 +1593,9 @@ export default function NewReportScreen() {
                       onError={(error) => setPhotoError(error.message)}
                       onReject={(rejections) => setPhotoError(rejections.map((entry) => entry.message).join(" "))}
                     >
-                      <FileUpload.Grid columns={3} placeholders addLabel="Add photos" />
+                      <FileUpload.Grid columns={3} placeholders addLabel={t("report.stepPhotos")} />
                     </FileUpload>
-                  <Text muted size="xs">{form.photoUploads.length} photos added</Text>
+                  <Text muted size="xs">{form.photoUploads.length} photo{form.photoUploads.length === 1 ? "" : "s"} added</Text>
                   {form.photoUploads.map((photo) => photo.error ? (
                     <Text key={photo.id} size="xs" className="text-destructive" accessibilityRole="alert">{photo.error}</Text>
                   ) : null)}
@@ -1438,9 +1614,9 @@ export default function NewReportScreen() {
             {step === 6 ? (
               <>
                 <Heading description="Check your report before sending to ALECO.">
-                  Review & submit
+                  {locale === "en" ? "Review & submit" : t("report.stepReview")}
                 </Heading>
-                <View className="rounded-xl bg-card p-3 gap-3">
+                <View className="rounded-lg bg-card p-3 gap-3">
                   <EditRow
                     title={category?.title ?? "Issue & type"}
                     onPress={() => edit(2)}
@@ -1451,11 +1627,11 @@ export default function NewReportScreen() {
                   <EditRow title="Service account" onPress={() => edit(1)} />
                   <Text size="sm">{accountLabel}</Text>
                 </View>
-                <View className="rounded-xl bg-card p-3 gap-2">
+                <View className="rounded-lg bg-card p-3 gap-2">
                   <EditRow title="Location" onPress={() => edit(3)} />
                   <Text size="sm">{address}</Text>
                 </View>
-                <View className="rounded-xl bg-card p-3 gap-2">
+                <View className="rounded-lg bg-card p-3 gap-2">
                   <EditRow title="Report details" onPress={() => edit(4)} />
                   <Text size="sm">
                     {form.categoryDescription || "No additional description"}
@@ -1481,7 +1657,7 @@ export default function NewReportScreen() {
                   <Text size="sm">{form.desiredAction || "Not specified"}</Text>
                   {form.serviceRequestKind ? <><Text size="xs" muted>Requested service date (not confirmed)</Text><Text size="sm">{form.requestedServiceDate || "No preference provided"}</Text></> : null}
                 </View>
-                <View className="rounded-xl bg-card p-3 gap-2">
+                <View className="rounded-lg bg-card p-3 gap-2">
                   <EditRow
                     title={`Attached photos (${readyPhotos.length})`}
                     onPress={() => edit(5)}
@@ -1515,7 +1691,7 @@ export default function NewReportScreen() {
                 variant="secondary"
                 onPress={() => leave("/reports/queue")}
               >
-                Open saved reports
+                {t("report.openSaved")}
               </Button>
             ) : null}
           </View>
@@ -1535,7 +1711,7 @@ export default function NewReportScreen() {
                 ? "Change report type?"
                 : confirm === "restart"
                   ? "Start a new report?"
-                  : "Discard this draft?"}
+                  : t("report.discardDraft")}
           </Dialog.Title>
           <Dialog.Description>
             {confirm === "account"

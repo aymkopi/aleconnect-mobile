@@ -21,6 +21,7 @@ import { PANELUI_PREVIEW } from "@/constants/panelui-preview";
 import { useVisualPreview } from "@/context/visual-preview-context";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { signInWithAccountNumber, signInWithEmail } from "@/services/auth";
 import { useProfileBackGuard } from "@/features/profile/profile-ui";
 import {
@@ -57,6 +58,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
   const router = useRouter(),
     insets = useSafeAreaInsets();
   const { session, isLoading, refreshSession } = useAuthSession();
+  const { locale, t } = useLocale();
   const [mode, setMode] = useState(intent.mode);
   const [primaryForeground] = useAppColors(["primary-foreground"]);
   const iconColor = "white";
@@ -99,6 +101,9 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
       setError(problem);
       return;
     }
+    const secret = password;
+    setPassword("");
+    setVisible(false);
     submitting.current = true;
     allowLeave(false);
     setBusy(true);
@@ -106,9 +111,6 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
     const initialPrincipal = principal.current;
     const isCurrent = () =>
       mounted.current && principal.current === initialPrincipal;
-    const secret = password;
-    setPassword("");
-    setVisible(false);
     try {
       const login =
         mode === "account"
@@ -123,7 +125,6 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
       if (!isCurrent()) return;
       const refreshed = await refreshSession({ forceNetwork: true });
       if (!mounted.current) return;
-      setPassword("");
       if (
         !refreshed ||
         refreshed.user.id !== login.user.id ||
@@ -132,13 +133,18 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
         throw new Error(
           "Sign-in could not be confirmed. Reconnect and try again.",
         );
+      setPassword("");
+      setVisible(false);
       allowLeave();
       router.replace(signedInDestination(intent, refreshed));
     } catch (e) {
-      if (mounted.current)
+      if (isCurrent()) {
+        const status = (e as { status?: number })?.status;
+        if (status !== 401) setPassword(secret);
         setError(
           e instanceof Error ? e.message : "Could not sign in. Try again.",
         );
+      }
     } finally {
       submitting.current = false;
       if (mounted.current) setBusy(false);
@@ -149,7 +155,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
       <View className="gap-1.5">
         <Label>
           <Label.Text style={styles.label}>
-            {mode === "account" ? "Account number" : "Email address"}
+            {mode === "account" ? t("auth.accountNumber") : t("auth.emailAddress")}
           </Label.Text>
         </Label>
         <InputGroup isDisabled={busy}>
@@ -158,7 +164,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
           </InputGroup.Prefix>
           <InputGroup.Input
             accessibilityLabel={
-              mode === "account" ? "Account number" : "Email address"
+              mode === "account" ? t("auth.accountNumber") : t("auth.emailAddress")
             }
             value={identity}
             onChangeText={setIdentity}
@@ -170,7 +176,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
             placeholder={
               mode === "account" ? "Enter account number" : "you@example.com"
             }
-            placeholderTextColor={"rgba(255,255,255,0.64)"}
+            placeholderTextColor={"rgba(255,255,255,0.78)"}
             style={[fieldStyle, { paddingEnd: 16 }]}
             onSubmitEditing={() => void submit()}
           />
@@ -179,7 +185,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
       <View className="gap-1.5">
         <Label>
           <Label.Text style={styles.label}>
-            Password
+            {t("auth.password")}
           </Label.Text>
         </Label>
         <InputGroup isDisabled={busy}>
@@ -187,7 +193,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
             <Lock size={18} color={iconColor} />
           </InputGroup.Prefix>
           <InputGroup.Input
-            accessibilityLabel="Password"
+            accessibilityLabel={t("auth.password")}
             value={password}
             onChangeText={setPassword}
             disabled={busy}
@@ -196,7 +202,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
             autoCorrect={false}
             autoComplete="current-password"
             placeholder="Enter password"
-            placeholderTextColor={"rgba(255,255,255,0.64)"}
+            placeholderTextColor={"rgba(255,255,255,0.78)"}
             style={fieldStyle}
             onSubmitEditing={() => void submit()}
           />
@@ -217,7 +223,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
       <Button
         variant="ghost"
         disabled={busy}
-        accessibilityLabel="Forgot password?"
+        accessibilityLabel={locale === "en" ? "Forgot password?" : t("auth.needHelp")}
         style={{ minHeight: 44, alignSelf: "center", paddingHorizontal: 8 }}
         onPress={() => {
           setPassword("");
@@ -233,7 +239,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
         }}
       >
         <Text style={styles.help}>
-          Forgot password?
+          {locale === "en" ? "Forgot password?" : t("auth.needHelp")}
         </Text>
       </Button>
       {error ? (
@@ -292,7 +298,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
           <Text style={styles.brand}>ALEConnect</Text>
           <View style={{ gap: 4, width: "100%" }}>
             <Text accessibilityRole="header" style={styles.heading}>
-              {copy.title}
+              {locale === "en" ? copy.title : t("auth.signInTitle")}
             </Text>
             <Text style={styles.purpose}>{copy.description}</Text>
           </View>
@@ -314,17 +320,21 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
             <Button
               fullWidth
               loading={busy}
-              disabled={!identity.trim() || !password || busy}
+              disabled={busy}
               accessibilityLabel={
-                "Sign in with " +
-                (mode === "account" ? "account number" : "email")
+                locale === "en"
+                  ? "Sign in with " +
+                    (mode === "account" ? "account number" : "email")
+                  : `${t("auth.signInTitle")} (${mode === "account" ? t("auth.accountNumber") : t("auth.emailAddress")})`
               }
               style={styles.submit}
               startContent={<IdentityIcon size={20} color={primaryForeground} />}
               onPress={() => void submit()}
             >
               <Text style={[styles.action, { color: primaryForeground }]}>
-                Sign in with {mode === "account" ? "account number" : "email"}
+                {locale === "en"
+                  ? `Sign in with ${mode === "account" ? "account number" : "email"}`
+                  : `${t("auth.signInTitle")} (${mode === "account" ? t("auth.accountNumber") : t("auth.emailAddress")})`}
               </Text>
             </Button>
             <Button
@@ -333,8 +343,10 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
               disabled={busy}
               style={styles.alternate}
               accessibilityLabel={
-                "Sign in with " +
-                (mode === "account" ? "email" : "account number")
+                locale === "en"
+                  ? "Sign in with " +
+                    (mode === "account" ? "email" : "account number")
+                  : `${t("auth.signInTitle")} (${mode === "account" ? t("auth.emailAddress") : t("auth.accountNumber")})`
               }
               startContent={<AlternateIcon size={20} color="white" />}
               onPress={() => {
@@ -346,7 +358,9 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
               }}
             >
               <Text style={styles.action}>
-                Sign in with {mode === "account" ? "email" : "account number"}
+                {locale === "en"
+                  ? `Sign in with ${mode === "account" ? "email" : "account number"}`
+                  : `${t("auth.signInTitle")} (${mode === "account" ? t("auth.emailAddress") : t("auth.accountNumber")})`}
               </Text>
             </Button>
           </View>
@@ -369,7 +383,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
           <Button
             variant="ghost"
             disabled={busy}
-            accessibilityLabel="Explore as a guest"
+            accessibilityLabel={t("auth.exploreGuest")}
             style={{ minHeight: 44 }}
             onPress={() => {
               setPassword("");
@@ -377,7 +391,7 @@ function SignInForm({ intent }: { intent: ReturnType<typeof signInIntent> }) {
               router.replace("/home");
             }}
           >
-            <Text style={styles.action}>Explore as a guest</Text>
+            <Text style={styles.action}>{t("auth.exploreGuest")}</Text>
           </Button>
         </View>
       </KeyboardAwareScrollView>
@@ -413,7 +427,7 @@ const styles = StyleSheet.create({
   label: {
     color: "rgba(255,255,255,0.96)",
     fontFamily: "Inter_600SemiBold",
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
   },
   field: {
@@ -438,7 +452,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlign: "center",
   },
-  help: { color: "white", fontFamily: "Inter_600SemiBold", fontSize: 13, lineHeight: 20 },
+  help: { color: "white", fontFamily: "Inter_600SemiBold", fontSize: 14, lineHeight: 20 },
   alternate: {
     minHeight: 48,
     borderRadius: 16,
@@ -447,7 +461,7 @@ const styles = StyleSheet.create({
   note: {
     color: "rgba(255,255,255,0.88)",
     fontFamily: "Inter_400Regular",
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 20,
     textAlign: "center",
   },

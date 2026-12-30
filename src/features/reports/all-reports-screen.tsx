@@ -1,22 +1,19 @@
-import { ContentSkeleton } from "@/components/content-skeleton";
 import { DataNotice, DataState } from "@/components/data-state";
 import { Badge } from "@/components/panelui/badge";
-import { BottomSheet } from "@/components/panelui/bottom-sheet";
 import { Button } from "@/components/panelui/button";
-import { Calendar } from "@/components/panelui/calendar";
-import { Label } from "@/components/panelui/label";
 import { Select } from "@/components/panelui/select";
+import { Separator } from "@/components/panelui/separator";
 import { Tabs } from "@/components/panelui/tabs";
 import { Text } from "@/components/panelui/text";
 import { SearchField } from "@/components/search-field";
 import { useReportQueue } from "@/context/report-queue-context";
 import { useVisualPreview } from "@/context/visual-preview-context";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useConsumerAccount } from "@/hooks/use-consumer-account";
 import { useScopedRead } from "@/hooks/use-scoped-read";
 import { useManualRefresh } from "@/hooks/use-manual-refresh";
-import { calendarShortDate } from "@/lib/date";
 import { isQueuedReportVisible } from "@/services/report-queue-access";
 import {useSavedOutageAcknowledgements} from './saved-outage-acknowledgements';
 import {
@@ -27,108 +24,55 @@ import {
   fetchComplaintMeta,
   fetchComplaintReportPage,
 } from "@/services/reports";
-import { parseApiInstant } from "@/utils/manila-time";
-const manilaMonthYearFormatter = new Intl.DateTimeFormat("en-PH", {
-  timeZone: "Asia/Manila",
-  month: "long",
-  year: "numeric",
-});
-const ReportCardSeparator = () => <View style={{ height: 12 }} />;
+const ReportCardSeparator = () => <View style={{ height: 16 }} />;
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
-  ArrowDownUp,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  CreditCard,
+  CloudOff,
   FileText,
   Plus,
-  Tag,
+  SlidersHorizontal,
+  X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, Pressable, View, useWindowDimensions } from "react-native";
 import {
   browseFixtureReports,
   compareFixtureReports,
-  dateRangeWithinBounds,
   defaultBrowseFilters,
   filterBrowseReports,
-  manilaDateKey,
+  parseMultiFilter,
+  removeMultiFilterValue,
   reportBrowseScope,
-  reportPickerDate,
-  reportPickerDateKey,
+  reportPeriodLabels,
   validDateRange,
   type BrowseFilters,
 } from "./browse-filter";
 import { ReportPage } from "./components/report-page";
+import type { Report } from "./data";
 import {
   filterReportTab,
-  getReportTabCounts,
+  groupReportsByMonth,
+  type ReportMonthSection,
   type ReportTab,
 } from "./main-filter";
-import { ReportCard } from "./report-card";
+import {
+  ReportFiltersSheet,
+  reportSortLabels,
+  type ReportFilterView,
+} from "./report-filters-sheet";
+import { ReportGroupRow } from "./report-group-row";
 import { CONSUMER_TICKET_STATUSES, consumerTicketStatusLabel } from "./status";
 
-type FilterView =
-  | "filters"
-  | "account"
-  | "status"
-  | "type"
-  | "sort"
-  | "period"
-  | "preview";
-const sortLabels = {
-  newest: "Newest first",
-  oldest: "Oldest first",
-  updated: "Recently updated",
-  status: "Status",
-};
-const periodLabels: Record<string, string> = {
-  all: "All dates",
-  month: "This month",
-  "last-month": "Last month",
-  quarter: "Last 3 months",
-  year: "This year",
-  custom: "Custom dates",
-};
 const fixtureAccounts = [
   { id: "fixture-home", registeredName: "Home", accountNumber: "10004821" },
   { id: "fixture-shop", registeredName: "Shop", accountNumber: "10006822" },
 ];
-function Field({
-  label,
-  value,
-  icon,
-  onPress,
-}: {
-  label: string;
-  value: string;
-  icon: React.ReactNode;
-  onPress: () => void;
-}) {
-  const [muted] = useAppColors(["muted-foreground"]);
-  return (
-    <View className="gap-1">
-      <Label>{label}</Label>
-      <Button
-        variant="outline"
-        className="justify-between rounded-xl min-h-12"
-        labelClassName="flex-1 text-left"
-        startContent={icon}
-        endContent={<ChevronDown size={18} color={muted} />}
-        accessibilityRole="combobox"
-        accessibilityLabel={label}
-        accessibilityValue={{ text: value }}
-        onPress={onPress}
-      >
-        {value}
-      </Button>
-    </View>
-  );
-}
 export default function AllReportsScreen() {
+  const { locale, t } = useLocale();
+  const { width, fontScale } = useWindowDimensions();
+  const scrollTabs = fontScale > 1.15;
+  const compactTabs = width < 360 && !scrollTabs;
   const router = useRouter();
   const params = useLocalSearchParams<{
     query?: string;
@@ -144,26 +88,24 @@ export default function AllReportsScreen() {
   const { accountContext } = useConsumerAccount();
   const { fixtures } = useVisualPreview();
   const queue = useReportQueue();
-  const [primary, muted, buttonForeground] = useAppColors([
+  const [primary, buttonForeground] = useAppColors([
     "primary",
-    "muted-foreground",
     "primary-foreground",
   ]);
   const [query, setQuery] = useState(params.query || "");
   const [search, setSearch] = useState(query);
+  const initialAccountIds = parseMultiFilter(params.account);
+  const validStatusSet = new Set<string>([...CONSUMER_TICKET_STATUSES, "pending"]);
+  const initialStatusIds = parseMultiFilter(params.status).filter((s) =>
+    validStatusSet.has(s),
+  );
   const [filters, setFilters] = useState<BrowseFilters>({
     ...defaultBrowseFilters,
-    account: params.account || "all",
-    status:
-      params.status &&
-      ([...CONSUMER_TICKET_STATUSES, "pending"] as readonly string[]).includes(
-        params.status,
-      )
-        ? params.status
-        : "all",
+    account: initialAccountIds.length ? initialAccountIds.join(",") : "all",
+    status: initialStatusIds.length ? initialStatusIds.join(",") : "all",
     type: params.type || "all",
     period:
-      params.period && periodLabels[params.period] ? params.period : "all",
+      params.period && reportPeriodLabels[params.period] ? params.period : "all",
     start: params.start || "",
     end: params.end || "",
     sort:
@@ -174,15 +116,15 @@ export default function AllReportsScreen() {
         : "newest",
   });
   const [draft, setDraft] = useState(filters);
-  const [view, setView] = useState<FilterView>("filters");
+  const [view, setView] = useState<ReportFilterView>("filters");
   const [sheet, setSheet] = useState(false);
   const [tab, setTab] = useState<ReportTab>("all");
   const [fixtureState, setFixtureState] = useState("loaded");
   const accounts = fixtures ? fixtureAccounts : accountContext?.accounts || [];
-  const account =
-    filters.account === "all" || accounts.some((a) => a.id === filters.account)
-      ? filters.account
-      : "all";
+  const validAccountIds = parseMultiFilter(filters.account).filter((id) =>
+    accounts.some((a) => a.id === id),
+  );
+  const account = validAccountIds.length ? validAccountIds.join(",") : "all";
   const effective = { ...filters, account };
   const scope =
     !fixtures && session
@@ -203,7 +145,8 @@ export default function AllReportsScreen() {
     userId: session?.user.id,
     identityUserId: accountContext?.identityUserId,
     accessRevision: accountContext?.accessRevision,
-    serviceAccountId: account === "all" ? undefined : account,
+    serviceAccountId:
+      validAccountIds.length === 1 ? validAccountIds[0] : undefined,
     query: search,
     sort: filters.sort,
     limit: 25,
@@ -238,7 +181,7 @@ export default function AllReportsScreen() {
     () => fixtures ? undefined : meta.reload(true),
     !fixtures && (reports.busy || meta.busy),
   );
-  const list = useRef<FlatList>(null);
+  const list = useRef<FlatList<ReportMonthSection>>(null);
   const reloadReports = reports.reload;
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 350);
@@ -286,13 +229,13 @@ export default function AllReportsScreen() {
     ? !["loading", "error"].includes(fixtureState)
     : !!reports.data;
   const stale = fixtures ? fixtureState === "offline" : reports.data?.isStale;
-  // The endpoint owns account/query/sort; status/type/date filter the pages loaded so far.
+  // The endpoint owns single-account/query/sort; multi-account/status/type/date filter loaded pages.
   const filtered = filterBrowseReports(loaded, {
     ...effective,
-    account: fixtures ? account : "all",
+    account: fixtures || validAccountIds.length > 1 ? account : "all",
   });
   const rows = filterReportTab(filtered, tab);
-  const counts = getReportTabCounts(filtered);
+  const sections = groupReportsByMonth(rows, filters.sort);
   const hasMore = fixtures
     ? !["loading", "error", "empty"].includes(fixtureState) &&
       fixtureCount < fixtureMatches.length
@@ -324,20 +267,61 @@ export default function AllReportsScreen() {
           isQueuedReportVisible(item, queueScope) &&
           item.status !== "submitted",
       ).length)+outageWork.items.filter(item=>item.status!=='sent').length;
-  const filterCount = [
-    account !== "all",
-    filters.status !== "all",
-    filters.type !== "all",
-    filters.period !== "all",
-  ].filter(Boolean).length;
-  function openFilters(nextView: FilterView = "filters") {
+  const activeChips: { key: keyof BrowseFilters; value?: string; label: string }[] = [];
+  if (effective.period !== "all") {
+    activeChips.push({
+      key: "period",
+      label:
+        effective.period === "custom" &&
+        validDateRange(effective.start, effective.end)
+          ? effective.start + " – " + effective.end
+          : reportPeriodLabels[effective.period] || effective.period,
+    });
+  }
+  for (const id of validAccountIds) {
+    const a = accounts.find((acc) => acc.id === id);
+    activeChips.push({
+      key: "account",
+      value: id,
+      label: a ? a.registeredName : "Linked account",
+    });
+  }
+  for (const id of parseMultiFilter(filters.status)) {
+    activeChips.push({
+      key: "status",
+      value: id,
+      label:
+        id === "pending"
+          ? "Status update pending"
+          : consumerTicketStatusLabel(id),
+    });
+  }
+  for (const id of parseMultiFilter(filters.type)) {
+    activeChips.push({
+      key: "type",
+      value: id,
+      label:
+        types.find((item) => item.id === id)?.title ||
+        t("report.typeLabel"),
+    });
+  }
+  if (filters.sort !== defaultBrowseFilters.sort) {
+    activeChips.push({ key: "sort", label: reportSortLabels[filters.sort] });
+  }
+
+  function clearChip(key: keyof BrowseFilters, value?: string) {
+    setFilters((f) => ({
+      ...f,
+      [key]: value
+        ? removeMultiFilterValue(f[key], value)
+        : defaultBrowseFilters[key],
+      ...(key === "period" ? { start: "", end: "" } : {}),
+    }));
+  }
+  function openFilters(nextView: ReportFilterView = "filters") {
     setDraft(effective);
     setView(nextView);
     setSheet(true);
-  }
-  function select(key: keyof BrowseFilters, value: string) {
-    setDraft((d) => ({ ...d, [key]: value }));
-    setView("filters");
   }
   async function more() {
     if (busy) return;
@@ -364,36 +348,113 @@ export default function AllReportsScreen() {
   }
   const header = (
     <View className="gap-3 pb-3">
-      <Button
-        fullWidth
-        startContent={<Plus size={18} color={buttonForeground} />}
-        onPress={() => router.push("/reports/new")}
-      >
-        New report
-      </Button>
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search reference, issue or location"
-      />
-      <View className="flex-row gap-3">
-        <Button
-          variant="outline"
-          className="flex-1 rounded-xl min-h-12"
-          endContent={<ChevronDown size={16} color={muted} />}
-          onPress={() => openFilters()}
+      {savedCount ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t("report.pendingTitle")}, ${savedCount} item${savedCount === 1 ? "" : "s"}`}
+          onPress={() => router.push("/reports/queue")}
+          className="flex-row items-center gap-3 rounded-lg px-4 py-3"
+          style={{ backgroundColor: primary }}
         >
-          Filter {filterCount || "All"}
-        </Button>
-        <Button
-          variant="outline"
-          className="flex-1 rounded-xl min-h-12"
-          endContent={<ChevronDown size={16} color={muted} />}
-          onPress={() => openFilters("sort")}
-        >
-          {sortLabels[filters.sort]}
-        </Button>
+          <View
+            className="h-9 w-9 items-center justify-center rounded-full"
+            style={{ backgroundColor: "rgba(0,0,0,0.12)" }}
+          >
+            <CloudOff size={18} color={buttonForeground} />
+          </View>
+          <View className="flex-1 gap-0.5 min-w-0">
+            <Text
+              size="sm"
+              weight="semibold"
+              className="leading-5"
+              style={{ color: buttonForeground }}
+            >
+              {t("report.pendingTitle")}
+            </Text>
+            <Text
+              size="xs"
+              className="leading-4"
+              style={{ color: buttonForeground, opacity: 0.85 }}
+            >
+              {savedCount} item{savedCount === 1 ? "" : "s"} waiting to send
+            </Text>
+          </View>
+          <ChevronRight size={18} color={buttonForeground} />
+        </Pressable>
+      ) : null}
+
+      <View className="flex-row items-center gap-2">
+        <View className="flex-1">
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder={
+              locale === "en"
+                ? "Search reference, issue or location"
+                : t("common.search")
+            }
+          />
+        </View>
+        <View className="pr-1 pt-1">
+          <Button
+            variant="outline"
+            size="icon"
+            className="bg-card rounded-lg"
+            style={{ width: 48, height: 48 }}
+            accessibilityLabel={
+              activeChips.length
+                ? `${t("common.filters")}, ${activeChips.length} active`
+                : t("common.filters")
+            }
+            onPress={() => openFilters()}
+          >
+            <SlidersHorizontal size={18} color={primary} />
+          </Button>
+          {activeChips.length > 0 ? (
+            <Badge
+              pointerEvents="none"
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              count={activeChips.length}
+              size="sm"
+              variant="default"
+              labelClassName="leading-4 font-semibold"
+              style={{
+                position: "absolute",
+                right: 0,
+                top: 0,
+                height: 18,
+                minWidth: 18,
+              }}
+            />
+          ) : null}
+        </View>
       </View>
+
+      {activeChips.length > 0 ? (
+        <View className="flex-row flex-wrap items-center gap-2">
+          {activeChips.map((chip) => (
+            <Pressable
+              key={`${chip.key}:${chip.value ?? "single"}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove filter ${chip.label}`}
+              onPress={() => clearChip(chip.key, chip.value)}
+              className="flex-row items-center gap-1 rounded-full bg-accent px-3 py-1"
+            >
+              <Text
+                size="xs"
+                weight="medium"
+                className="leading-4 text-accent-foreground"
+              >
+                {chip.label}
+              </Text>
+              <X size={14} color={primary} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       <Tabs
         defaultValue="all"
         value={tab}
@@ -401,58 +462,40 @@ export default function AllReportsScreen() {
         variant="pill"
         size="sm"
       >
-        <Tabs.List className="gap-1 min-h-12 items-center">
-          {(["all", "open", "resolved"] as const).map((t) => (
+        <Tabs.List
+          scrollable={scrollTabs}
+          className="gap-1 min-h-12 items-center"
+        >
+          {(["all", "open", "resolved"] as const).map((tabKey) => (
             <Tabs.Trigger
-              key={t}
-              value={t}
-              className="min-h-8 py-1 px-3"
-              badge={
-                <Badge
-                  count={counts[t]}
-                  variant="secondary"
-                  accessibilityLabel={`${counts[t]} ${t} reports loaded`}
-                  className="self-center h-5 min-w-5 items-center justify-center px-1 py-0"
-                  labelClassName="text-[10px] leading-[14px]"
-                />
+              key={tabKey}
+              value={tabKey}
+              className={
+                compactTabs
+                  ? "min-h-10 py-1 px-1"
+                  : "min-h-10 py-1 px-3"
               }
             >
-              {t === "all" ? "All" : t === "open" ? "Open" : "Resolved"}
+              {tabKey === "all"
+                ? t("common.all")
+                : tabKey === "open"
+                  ? t("report.open")
+                  : t("report.resolved")}
             </Tabs.Trigger>
           ))}
         </Tabs.List>
       </Tabs>
-      <Text muted size="xs">
-        {rows.length} matching report{rows.length === 1 ? "" : "s"} loaded
-        {hasMore ? ". More reports available" : ""}. Status, type and period
-        apply to loaded reports.
-      </Text>
+
       {search ? (
-        <Text weight="semibold">Reports matching “{search}”</Text>
+        <Text size="sm" weight="semibold">
+          Reports matching “{search}”
+        </Text>
       ) : null}
-      {savedCount ? (
-        <Button
-          variant="outline"
-          className="rounded-xl min-h-16 justify-start"
-          labelClassName="flex-1 text-left"
-          startContent={<FileText size={20} color={primary} />}
-          endContent={<ChevronRight size={18} color={primary} />}
-          onPress={() => router.push("/reports/queue")}
-        >
-          <View className="flex-1 gap-0.5">
-            <Text weight="semibold" size="sm">
-              Saved
-            </Text>
-            <Text muted size="xs">
-              {savedCount} item{savedCount === 1 ? "" : "s"}
-            </Text>
-          </View>
-        </Button>
-      ) : null}
+
       {stale ? (
-        <View className="rounded-xl bg-card p-3 gap-2">
+        <View className="rounded-lg bg-card p-3 gap-2">
           <Text weight="semibold" size="sm">
-            Saved reports; updates may be delayed
+            Showing saved reports — updates may be delayed
           </Text>
           <Text muted size="sm">
             This saved view may be out of date. Connect and refresh to confirm
@@ -464,7 +507,7 @@ export default function AllReportsScreen() {
             loading={busy}
             onPress={refresh}
           >
-            Refresh reports
+            {locale === "en" ? "Refresh reports" : t("common.refresh")}
           </Button>
         </View>
       ) : null}
@@ -472,96 +515,92 @@ export default function AllReportsScreen() {
         <DataNotice
           title="Could not refresh reports"
           description="Your loaded reports are still available. Connect and refresh for current statuses."
-          actionLabel="Refresh reports"
+          actionLabel={
+            locale === "en" ? "Refresh reports" : t("common.refresh")
+          }
           busy={busy}
           onAction={refresh}
         />
       ) : null}
     </View>
   );
-  const title = query ? "Search reports" : "All reports";
-  const pickTitle =
-    view === "account"
-      ? "Service account"
-      : view === "status"
-        ? "Report status"
-        : view === "type"
-          ? "Report type"
-          : view === "sort"
-            ? "Sort reports"
-            : view === "period"
-              ? "Report period"
-              : view === "preview"
-                ? "Fixture browse states"
-                : "Filter reports";
+  const title = query ? (locale === "en" ? "Search reports" : t("common.search")) : t("report.allReports");
   return (
     <ReportPage
       title={title}
       scroll={false}
       headerAction={
-        fixtures ? (
+        <View className="flex-row items-center gap-1">
+          {fixtures ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              accessibilityLabel="Choose fixture browse state"
+              onPress={() => {
+                setView("preview");
+                setSheet(true);
+              }}
+            >
+              Preview
+            </Button>
+          ) : null}
           <Button
-            variant="ghost"
-            size="sm"
-            accessibilityLabel="Choose fixture browse state"
-            onPress={() => {
-              setView("preview");
-              setSheet(true);
-            }}
+            variant="primary"
+            size="icon"
+            className="rounded-full"
+            style={{ width: 40, height: 40 }}
+            accessibilityLabel={t("report.newTitle")}
+            onPress={() => router.push("/reports/new")}
           >
-            Preview
+            <Plus size={18} color={buttonForeground} />
           </Button>
-        ) : undefined
+        </View>
       }
     >
       <FlatList
         ref={list}
-        data={rows}
-        keyExtractor={(r) => r.id}
+        data={sections}
+        keyExtractor={(section) => section.key}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingTop: 6, paddingBottom: 24 }}
         ListHeaderComponent={header}
         ItemSeparatorComponent={ReportCardSeparator}
-        renderItem={({ item, index }) => {
-          const instant = parseApiInstant(item.createdAt);
-          const group = instant
-            ? manilaMonthYearFormatter.format(instant)
-            : "Date unavailable";
-          const before = index
-            ? parseApiInstant(rows[index - 1].createdAt)
-            : null;
-          const showGroup =
-            !before ||
-            !instant ||
-            manilaDateKey(before).slice(0, 7) !==
-              manilaDateKey(instant).slice(0, 7);
-          return (
-            <View className="gap-3">
-              {showGroup ? (
-                <Text muted size="xs" className="uppercase">
-                  {group}
-                </Text>
-              ) : null}
-              <ReportCard
-                report={item}
-                onPress={() =>
-                  router.push({
-                    pathname: "/reports/[id]",
-                    params: {
-                      id: item.id,
-                      ...(item.serviceAccountId
-                        ? { serviceAccountId: item.serviceAccountId }
-                        : {}),
-                    },
-                  })
-                }
-              />
+        renderItem={({ item: section }) => (
+          <View className="gap-2">
+            <Text muted size="xs" weight="medium" className="px-0.5">
+              {section.title}
+            </Text>
+            <View className="overflow-hidden rounded-lg bg-card">
+              {section.items.map((report: Report, rowIndex: number) => (
+                <View key={report.id}>
+                  {rowIndex > 0 ? (
+                    <View className="px-4">
+                      <Separator />
+                    </View>
+                  ) : null}
+                  <ReportGroupRow
+                    report={report}
+                    sort={filters.sort}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/reports/[id]",
+                        params: {
+                          id: report.id,
+                          ...(report.serviceAccountId
+                            ? { serviceAccountId: report.serviceAccountId }
+                            : {}),
+                        },
+                      })
+                    }
+                  />
+                </View>
+              ))}
             </View>
-          );
-        }}
+          </View>
+        )}
         ListEmptyComponent={
           !hasData && busy ? (
             <DataState loading title="Loading your reports" />
@@ -569,7 +608,7 @@ export default function AllReportsScreen() {
             <DataState
               title="Sign in to see your reports"
               description="Reports belong to your signed-in account."
-              actionLabel="Sign in"
+              actionLabel={t("auth.signInTitle")}
               onAction={() =>
                 router.push({
                   pathname: "/sign-in",
@@ -581,7 +620,7 @@ export default function AllReportsScreen() {
             <DataState
               title="Your reports couldn’t load"
               description="Reconnect and retry. Your search and filters are kept in place."
-              actionLabel="Try again"
+              actionLabel={t("common.retry")}
               onAction={refresh}
             />
           ) : (
@@ -616,320 +655,61 @@ export default function AllReportsScreen() {
               >
                 {reports.errorSource === "more"
                   ? "Retry more reports"
-                  : "Load more reports"}
+                  : locale === "en"
+                    ? "Load more reports"
+                    : t("common.loadMore")}
               </Button>
-            ) : loaded.length ? (
-              <Text muted size="xs" className="text-center">
-                End of loaded results
-              </Text>
             ) : null}
           </View>
         }
       />
-      <BottomSheet open={sheet} onOpenChange={setSheet}>
-        <BottomSheet.Content
-          className="px-4"
-          size="auto"
-          onBack={view === "filters" ? undefined : () => setView("filters")}
-        >
-          <BottomSheet.Header>
-            <View className="flex-row items-center gap-2">
-              {view !== "filters" ? (
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  accessibilityLabel="Back to filters"
-                  onPress={() => setView("filters")}
-                >
-                  <ChevronLeft color={primary} size={20} />
-                </Button>
-              ) : null}
-              <Text weight="semibold" size="lg">
-                {pickTitle}
-              </Text>
-            </View>
-          </BottomSheet.Header>
-          <BottomSheet.Body
-            className="gap-3"
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {view === "preview" ? (
-              <>
-                <Text muted size="sm">
-                  These states use memory only; no account, report or device
-                  queue is changed.
-                </Text>
-                <Select
-                  presentation="content"
-                  value={fixtureState}
-                  onValueChange={(value) => {
-                    setFixtureState(value);
-                    setSheet(false);
-                  }}
-                >
-                  <Select.Item
-                    value="loaded"
-                    label="Loaded reports and pagination"
-                  />
-                  <Select.Item value="loading" label="Loading reports" />
-                  <Select.Item
-                    value="error"
-                    label="Loading failed with retry"
-                  />
-                  <Select.Item
-                    value="offline"
-                    label="Saved reports while offline"
-                  />
-                  <Select.Item value="empty" label="No matching reports" />
-                </Select>
-              </>
-            ) : view === "filters" ? (
-              <>
-                <Text muted size="sm">
-                  Filter by service account, status or report type.
-                </Text>
-                <Field
-                  label="Service account"
-                  value={
-                    draft.account === "all"
-                      ? "All linked accounts"
-                      : accounts.find((a) => a.id === draft.account)
-                          ?.registeredName || "All linked accounts"
-                  }
-                  icon={<CreditCard size={18} color={muted} />}
-                  onPress={() => setView("account")}
-                />
-                <Field
-                  label="Report status"
-                  value={
-                    draft.status === "all"
-                      ? "All statuses"
-                      : consumerTicketStatusLabel(draft.status)
-                  }
-                  icon={<Check size={18} color={muted} />}
-                  onPress={() => setView("status")}
-                />
-                <Field
-                  label="Report type"
-                  value={
-                    draft.type === "all"
-                      ? "All report types"
-                      : types.find((t) => t.id === draft.type)?.title ||
-                        "Report type"
-                  }
-                  icon={<Tag size={18} color={muted} />}
-                  onPress={() => setView("type")}
-                />
-                <Field
-                  label="Report period"
-                  value={
-                    draft.period === "custom"
-                      ? `${draft.start || "Start"} — ${draft.end || "End"}`
-                      : periodLabels[draft.period]
-                  }
-                  icon={<CalendarDays size={18} color={muted} />}
-                  onPress={() => setView("period")}
-                />
-                <Field
-                  label="Sort by"
-                  value={sortLabels[draft.sort]}
-                  icon={<ArrowDownUp size={18} color={muted} />}
-                  onPress={() => setView("sort")}
-                />
-              </>
-            ) : view === "period" ? (
-              <>
-                <Select
-                  presentation="content"
-                  value={draft.period}
-                  onValueChange={(v) => {
-                    setDraft((d) => ({ ...d, period: v }));
-                    if (v !== "custom") setView("filters");
-                  }}
-                >
-                  <Select.Item value="all" label="All dates" />
-                  <Select.Item value="month" label="This month" />
-                  <Select.Item value="last-month" label="Last month" />
-                  <Select.Item value="quarter" label="Last 3 months" />
-                  <Select.Item value="year" label="This year" />
-                  <Select.Item value="custom" label="Custom dates" />
-                </Select>
-                <Text size="xs" weight="medium">
-                  Selected: {periodLabels[draft.period]}
-                  {draft.period === "custom"
-                    ? ": " +
-                      (validDateRange(draft.start, draft.start)
-                        ? calendarShortDate(
-                            reportPickerDate(draft.start),
-                            "gregory",
-                            "en-PH",
-                          )
-                        : "Start date") +
-                      " – " +
-                      (validDateRange(draft.end, draft.end)
-                        ? calendarShortDate(
-                            reportPickerDate(draft.end),
-                            "gregory",
-                            "en-PH",
-                          )
-                        : "End date")
-                    : ""}
-                </Text>
-                {draft.period === "custom" ? (
-                  <>
-                    <Calendar
-                      mode="range"
-                      bordered={false}
-                      locale="en-PH"
-                      weekStartsOn="auto"
-                      selectOutsideDays
-                      defaultMonth={reportPickerDate(manilaDateKey(new Date()))}
-                      captionLayout="dropdown"
-                      minDate={reportPickerDate("2026-01-01")}
-                      maxDate={reportPickerDate(manilaDateKey(new Date()))}
-                      selected={
-                        validDateRange(draft.start, draft.start)
-                          ? {
-                              from: reportPickerDate(draft.start),
-                              ...(validDateRange(draft.end, draft.end)
-                                ? { to: reportPickerDate(draft.end) }
-                                : {}),
-                            }
-                          : undefined
-                      }
-                      onSelect={(range) =>
-                        setDraft((d) => ({
-                          ...d,
-                          start: range ? reportPickerDateKey(range.from) : "",
-                          end: range?.to ? reportPickerDateKey(range.to) : "",
-                        }))
-                      }
-                    />
-                    <Text muted size="xs">
-                      Available from January 1, 2026 through today.
-                    </Text>
-                    {!dateRangeWithinBounds(draft.start, draft.end, {
-                      start: "2026-01-01",
-                      end: manilaDateKey(new Date()),
-                    }) ? (
-                      <Text
-                        size="xs"
-                        accessibilityRole="alert"
-                        className="text-destructive"
-                      >
-                        Choose both dates within the available range.
-                      </Text>
-                    ) : null}
-                    <Button
-                      disabled={
-                        !dateRangeWithinBounds(draft.start, draft.end, {
-                          start: "2026-01-01",
-                          end: manilaDateKey(new Date()),
-                        })
-                      }
-                      onPress={() => setView("filters")}
-                    >
-                      Use selected dates
-                    </Button>
-                  </>
-                ) : null}
-              </>
-            ) : (
-              <Select
-                presentation="content"
-                searchable={view === "type" || view === "account"}
-                value={draft[view]}
-                onValueChange={(v) => select(view, v)}
-              >
-                {view === "account" ? (
-                  <>
-                    <Select.Item value="all" label="All linked accounts" />
-                    {accounts.map((a) => (
-                      <Select.Item
-                        key={a.id}
-                        value={a.id}
-                        label={a.registeredName}
-                        description={`ALECO ••${a.accountNumber?.slice(-4) || "—"}`}
-                      />
-                    ))}
-                  </>
-                ) : view === "status" ? (
-                  <>
-                    <Select.Item value="all" label="All statuses" />
-                    {CONSUMER_TICKET_STATUSES.map((s) => (
-                      <Select.Item
-                        key={s}
-                        value={s}
-                        label={consumerTicketStatusLabel(s)}
-                      />
-                    ))}
-                    <Select.Item
-                      value="pending"
-                      label="Status update pending"
-                    />
-                  </>
-                ) : view === "type" ? (
-                  <>
-                    <Select.Item value="all" label="All report types" />
-                    {types.map((t) => (
-                      <Select.Item key={t.id} value={t.id} label={t.title} />
-                    ))}
-                    {meta.busy && types.length === 0 ? (
-                      <ContentSkeleton
-                        layout="selection"
-                        label="Loading report types"
-                      />
-                    ) : null}
-                    {meta.error ? (
-                      <Button
-                        variant="outline"
-                        onPress={refreshTypes}
-                      >
-                        Reload report types
-                      </Button>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <Select.Item value="newest" label="Newest first" />
-                    <Select.Item value="oldest" label="Oldest first" />
-                    <Select.Item value="status" label="Status" />
-                  </>
-                )}
-              </Select>
-            )}
-          </BottomSheet.Body>
-          {view === "filters" ? (
-            <BottomSheet.Footer>
-              <Button
-                fullWidth
-                disabled={
-                  draft.period === "custom" &&
-                  !dateRangeWithinBounds(draft.start, draft.end, {
-                    start: "2026-01-01",
-                    end: manilaDateKey(new Date()),
-                  })
-                }
-                onPress={() => {
-                  setFilters(draft);
-                  setTab("all");
-                  setSheet(false);
-                }}
-              >
-                Show reports
-              </Button>
-              <Button
-                variant="ghost"
-                fullWidth
-                onPress={() => setDraft(defaultBrowseFilters)}
-              >
-                Reset filters
-              </Button>
-            </BottomSheet.Footer>
-          ) : null}
-        </BottomSheet.Content>
-      </BottomSheet>
+      <ReportFiltersSheet
+        open={sheet}
+        onOpenChange={setSheet}
+        view={view}
+        onViewChange={setView}
+        draft={draft}
+        onDraftChange={setDraft}
+        defaultSort={defaultBrowseFilters.sort}
+        accounts={accounts}
+        types={types}
+        typesLoading={meta.busy}
+        typesError={meta.error}
+        onRetryTypes={refreshTypes}
+        onApply={() => {
+          setFilters(draft);
+          setTab("all");
+          setSheet(false);
+        }}
+        previewContent={
+          <>
+            <Text muted size="sm">
+              These states use memory only; no account, report or device queue
+              is changed.
+            </Text>
+            <Select
+              presentation="content"
+              value={fixtureState}
+              onValueChange={(value) => {
+                setFixtureState(value);
+                setSheet(false);
+              }}
+            >
+              <Select.Item
+                value="loaded"
+                label="Loaded reports and pagination"
+              />
+              <Select.Item value="loading" label="Loading reports" />
+              <Select.Item value="error" label="Loading failed with retry" />
+              <Select.Item
+                value="offline"
+                label="Saved reports while offline"
+              />
+              <Select.Item value="empty" label="No matching reports" />
+            </Select>
+          </>
+        }
+      />
     </ReportPage>
   );
 }

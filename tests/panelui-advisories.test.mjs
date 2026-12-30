@@ -206,7 +206,7 @@ test("list cards use the same row spacing without reserving a blank title line",
       assert.equal(card.props.style.minHeight, undefined);
       assert.equal(card.props.children.props.className, "gap-1");
       assert.equal(heading.props.numberOfLines, 2);
-      assert.equal(heading.props.style.lineHeight, 20);
+      assert.equal(heading.props.style.lineHeight, 22);
       assert.equal(heading.props.style.minHeight, undefined);
       const reference = header.props.children[0];
       const [footer, chevron] = lastRow.props.children;

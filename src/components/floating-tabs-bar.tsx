@@ -3,7 +3,7 @@ import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { useGuestAccess } from "@/context/guest-access-context";
 import { View } from "react-native";
 
-export function FloatingTabsBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+export function FloatingTabsBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { guest, requestSignIn } = useGuestAccess();
 
   return (
@@ -11,6 +11,7 @@ export function FloatingTabsBar({ state, emitter, navigateToTab }: BottomTabBarP
       <FloatingAppBar
         guideNavigation
         currentIndex={state.index}
+        labels={state.routes.map((route) => descriptors?.[route.key]?.options?.title ?? route.name)}
         onSelect={(index) => {
           const route = state.routes[index];
 

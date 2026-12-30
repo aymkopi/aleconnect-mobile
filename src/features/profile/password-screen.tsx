@@ -11,6 +11,7 @@ import { requestPasswordChange, type PasswordChangeStatus } from "@/services/aut
 import { ApiRequestError, getAuthToken } from "@/services/api";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { PasswordRequirements } from "@/features/auth/password-requirements";
 import { consumerPasswordError } from "@/lib/consumer-password-policy";
 import {
@@ -25,6 +26,7 @@ function Password({ identity }: { identity: ProfileIdentity }) {
   const router = useRouter(), currentTask = useProfileTask(identity);
   const { session, refreshSession } = useAuthSession();
   const [primary] = useAppColors(["primary"]);
+  const { t } = useLocale();
   const [verifiedStep, setStep] = useState<"verify" | "verified" | "complete">("verify");
   const [old, setOld] = useState(""), [next, setNext] = useState(""), [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(!identity.fixture), [error, setError] = useState("");
@@ -136,7 +138,7 @@ function Password({ identity }: { identity: ProfileIdentity }) {
     }
   }
   return <>
-    <ReportPage title={step === "complete" ? "Password updated" : "Change password"} onBack={back}
+    <ReportPage title={step === "complete" ? "Password updated" : t("account.changePassword")} onBack={back}
       footer={<Button loading={busy}
         disabled={busy || (step === "verify" && !!remaining) || (step === "verify" ? !old : step === "verified" ? !!passwordIssue : false)}
         onPress={() => step === "complete" ? void leave() : void save()}>

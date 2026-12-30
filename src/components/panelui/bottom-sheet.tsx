@@ -1020,10 +1020,11 @@ function BottomSheetContent({
                       accessibilityRole="button"
                       accessibilityLabel="Close"
                       onPress={close}
-                      className="absolute end-4 top-4 z-10 h-12 w-12 items-center justify-center rounded-full bg-muted active:opacity-70"
+                      hitSlop={6}
+                      className="absolute end-4 top-5 z-10 h-9 w-9 items-center justify-center rounded-full bg-muted active:opacity-70"
                     >
                       <XIcon
-                        size={20}
+                        size={18}
                         color={
                           typeof closeTint === "string" ? closeTint : undefined
                         }

@@ -1,5 +1,4 @@
 import { DataNotice, DataState } from "@/components/data-state";
-import { appScrollableBottomPadding } from "@/components/floating-app-bar";
 import { Button } from "@/components/panelui/button";
 import { ImageViewer } from "@/components/panelui/image-viewer";
 import { ConsumerUpdatesSection } from "./consumer-updates-section";
@@ -12,6 +11,7 @@ import { useConsumerAccountContext } from "@/context/consumer-account-context";
 import { useVisualPreview } from "@/context/visual-preview-context";
 import { StaticLocationMap } from "@/features/maps/static-location-map";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useScopedRead } from "@/hooks/use-scoped-read";
 import { useManualRefresh } from "@/hooks/use-manual-refresh";
@@ -35,7 +35,6 @@ import {
   useState,
 } from "react";
 import { BackHandler, Modal, Pressable, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EvidencePhotoViewer } from "./components/evidence-photo-viewer";
 import { ReportPage } from "./components/report-page";
 import {
@@ -63,12 +62,12 @@ function DetailRow({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
   return (
     <View className="flex-row gap-2 items-start">
-      <Text muted style={{ fontSize: 13, lineHeight: 18, width: 100 }}>
+      <Text size="sm" muted className="leading-5" style={{ width: 100 }}>
         {label}
       </Text>
       <Text
-        className="flex-1 text-right"
-        style={{ fontSize: 13, lineHeight: 18 }}
+        size="sm"
+        className="flex-1 text-right leading-5"
         selectable
       >
         {value}
@@ -112,9 +111,9 @@ function EvidenceThumbnail({
   );
   if (fallback || expired || phase === "error") return <Pressable accessibilityRole="button"
     accessibilityLabel={`View evidence photo ${index + 1} of ${count}`}
-    className="flex-1 rounded-xl overflow-hidden bg-muted" style={{ height: 80 }} onPress={onPress}>{content}</Pressable>;
+    className="flex-1 rounded-lg overflow-hidden bg-muted" style={{ height: 80 }} onPress={onPress}>{content}</Pressable>;
   return <ImageViewer.Trigger source={{ uri }} alt={`Evidence photo ${index + 1} of ${count}`}
-    caption="Original report evidence" radius={12} disabled={phase !== "loaded"} className="flex-1 h-20 rounded-xl bg-muted">{content}</ImageViewer.Trigger>;
+    caption="Original report evidence" radius={12} disabled={phase !== "loaded"} className="flex-1 h-20 rounded-lg bg-muted">{content}</ImageViewer.Trigger>;
 }
 
 function ServiceUpdateView({
@@ -128,6 +127,7 @@ function ServiceUpdateView({
   onClose: () => void;
   onReadAdvisories: () => void;
 }) {
+  const { locale, t } = useLocale();
   const estimate = publishedRestorationEstimate(update);
   return (
     <Modal visible onRequestClose={onClose} animationType="slide">
@@ -140,19 +140,20 @@ function ServiceUpdateView({
               Read public advisories
             </Button>
             <Button fullWidth onPress={onClose}>
-              Back to report
+              {locale === "en" ? "Back to report" : t("common.back")}
             </Button>
           </>
         }
       >
         <Text
           weight="semibold"
-          style={{ fontSize: 18, lineHeight: 26 }}
+          size="lg"
+          className="leading-7"
           accessibilityRole="header"
         >
           Update from ALECO
         </Text>
-        <View className="rounded-xl bg-card p-3 gap-2">
+        <View className="rounded-lg bg-card p-3 gap-2">
           <Text size="sm" weight="semibold">
             {update.operationalPhase
               ? operationalPhaseLabel(update.operationalPhase)
@@ -172,7 +173,7 @@ function ServiceUpdateView({
         update.estimateEndAt ||
         update.estimateUnavailableReason ||
         update.nextUpdateDueAt ? (
-          <View className="rounded-xl bg-card p-3 gap-2">
+          <View className="rounded-lg bg-card p-3 gap-2">
             <Text size="sm" weight="semibold">
               Restoration information
             </Text>
@@ -184,7 +185,7 @@ function ServiceUpdateView({
             </Text>
           </View>
         ) : null}
-        <View className="rounded-xl bg-card p-3 gap-1">
+        <View className="rounded-lg bg-card p-3 gap-1">
           <Text size="sm" weight="semibold">
             Your report
           </Text>
@@ -201,6 +202,7 @@ function ServiceUpdateView({
 }
 
 export default function ReportDetailScreen({ followUp = false }: { followUp?: boolean } = {}) {
+  const { locale, t } = useLocale();
   const router = useRouter();
   const focused = useIsFocused();
   const params = useLocalSearchParams<{
@@ -220,7 +222,6 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
     refreshConsumerAccount,
   } = useConsumerAccountContext();
   const { fixtures } = useVisualPreview();
-  const insets = useSafeAreaInsets();
   const [primary] = useAppColors(["primary"]);
   const scope = fixtures
     ? `fixture:${id}:${params.previewState ?? ""}`
@@ -439,7 +440,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
   }
   return (
     <ReportPage
-      title={followUp ? "Follow-up" : "Ticket details"}
+      title={followUp ? (locale === "en" ? "Follow-up" : t("report.followUpTitle")) : "Ticket details"}
       onBack={handleBack}
       headerAction={!fixtures&&report&&session&&accountContext&&report.serviceAccountId&&accountContext.authorizedServiceAccountIds.includes(report.serviceAccountId)?<ConsumerRatingAction key={`${scope}:rating`} ticketId={report.id} serviceAccountId={report.serviceAccountId} scope={{principalId:session.user.id,identityUserId:accountContext.identityUserId,accessRevision:accountContext.accessRevision,authorizedServiceAccountIds:accountContext.authorizedServiceAccountIds}} available={accountContext.capabilities.serviceFeedback===true} ticketNumber={report.ticketNumber} closurePolicy={report.closurePolicy} refreshRequest={refreshing} onClosed={()=>{if(scopeRef.current===scope){requestReportRevalidation(session.user.id);void reload(true);}}}/>:undefined}
       refreshing={refreshing}
@@ -467,10 +468,10 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
             }
             actionLabel={
               !session && !fixtures
-                ? "Sign in"
+                ? t("auth.signInTitle")
                 : reportUnavailable
-                  ? "Back to reports"
-                  : "Try again"
+                  ? t("report.backToReports")
+                  : t("common.retry")
             }
             onAction={() => {
               if (!session && !fixtures) router.push("/sign-in");
@@ -491,7 +492,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
               <Button
                 size="icon"
                 variant="ghost"
-                accessibilityLabel="Copy ticket number"
+                accessibilityLabel={locale === "en" ? "Copy ticket number" : t("report.copyRef")}
                 onPress={() => void Clipboard.setStringAsync(report.ticketNumber).then(
                   copied => toast.show(copied ? { label: "Ticket number copied" } : { variant: "destructive", label: "Could not copy the ticket number" }),
                   () => toast.show({ variant: "destructive", label: "Could not copy the ticket number" }),
@@ -507,7 +508,8 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
           <View className="gap-1">
             <Text
               weight="semibold"
-              style={{ fontSize: 16, lineHeight: 22 }}
+              size="base"
+              className="leading-snug"
               accessibilityRole="header"
             >
               {report.title}
@@ -520,7 +522,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
             <DataNotice
               title="Showing the last loaded report"
               description="Your report reference is still available. Refresh to confirm the latest status."
-              actionLabel="Refresh report"
+              actionLabel={locale === "en" ? "Refresh report" : t("common.refresh")}
               busy={read.busy}
               onAction={refresh}
             />
@@ -539,11 +541,11 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
             <Text size="xs" weight="semibold">Update from ALECO</Text>
             <Text size="sm">{report.consumerMessage}</Text>
           </View> : null}
-          <View className="rounded-xl bg-card p-3 gap-2">
+          <View className="rounded-lg bg-card p-3 gap-2">
             <DetailRow label="Type" value={report.typeTitle} />
             <DetailRow label="Category" value={report.categoryTitle} />
             <DetailRow label="Location" value={address} />
-            <DetailRow label="Desired action" value={report.actionDesired} />
+            <DetailRow label="Requested action" value={report.actionDesired} />
             <DetailRow
               label="Account"
               value={report.accountName}
@@ -590,7 +592,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
               Evidence
             </Text>
             {photos.length ? (
-              <ImageViewer key={scope} closeLabel="Close evidence photo" onImageError={(index) => {
+              <ImageViewer key={scope} closeLabel={locale === "en" ? "Close evidence photo" : t("common.close")} onImageError={(index) => {
                 if (scopeRef.current !== scope) return;
                 setFailedEvidenceKey(evidenceKey); refreshEvidenceOnce(); setViewer({ scope, index });
               }}>
@@ -665,7 +667,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
                     setViewer(null);
                     setUpdateSelection({ scope, update });
                   }}
-                  className="rounded-xl bg-card p-3 gap-1"
+                  className="rounded-lg bg-card p-3 gap-1"
                   style={{ minHeight: 64 }}
                 >
                   <View className="flex-row gap-2 items-center">
@@ -697,7 +699,7 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
                   variant="outline"
                   onPress={() => router.push("/hotlines")}
                 >
-                  Contact ALECO
+                  {t("auth.contactAleco")}
                 </Button>
               </>
             ) : null}
@@ -723,7 +725,6 @@ export default function ReportDetailScreen({ followUp = false }: { followUp?: bo
           ) : null}
         </>
       )}
-      <View style={{ height: appScrollableBottomPadding(insets.bottom) }} />
     </ReportPage>
   );
 }

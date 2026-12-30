@@ -12,9 +12,32 @@ const pendingNotificationResponseKey = "pending_notification_response_v1";
 type NotificationResponseListener = (
   response: Notifications.NotificationResponse,
 ) => void;
+type StoredNotificationResponse = {
+  principalId: string | null;
+  response: Notifications.NotificationResponse;
+};
 
 const notificationResponseListeners = new Set<NotificationResponseListener>();
 let notificationResponseOperation: Promise<unknown> = Promise.resolve();
+let activePushPrincipalId: string | null = null;
+
+function warnDev(message: string, error?: unknown): void {
+  if (typeof __DEV__ !== "undefined" && __DEV__) {
+    if (error === undefined) console.warn(message);
+    else console.warn(message, error);
+  }
+}
+
+export function setPushNotificationScope(principalId: string | null): void {
+  activePushPrincipalId = principalId;
+}
+
+export async function clearPendingNotificationResponse(): Promise<void> {
+  activePushPrincipalId = null;
+  await serializeNotificationResponseOperation(async () => {
+    await AsyncStorage.removeItem(pendingNotificationResponseKey);
+  });
+}
 
 function isNotificationResponse(
   value: unknown,
@@ -40,9 +63,13 @@ function storeNotificationResponseAsync(
   response: Notifications.NotificationResponse,
 ) {
   return serializeNotificationResponseOperation(async () => {
+    const payload: StoredNotificationResponse = {
+      principalId: activePushPrincipalId,
+      response,
+    };
     await AsyncStorage.setItem(
       pendingNotificationResponseKey,
-      JSON.stringify(response),
+      JSON.stringify(payload),
     );
 
     if (notificationResponseListeners.size === 0) return;
@@ -62,7 +89,7 @@ export function subscribeToNotificationResponses(
 if (Platform.OS !== "web") {
   Notifications.addNotificationResponseReceivedListener((response) => {
     void storeNotificationResponseAsync(response).catch((error) => {
-      console.warn("Failed to persist notification response", error);
+      warnDev("Failed to persist notification response", error);
     });
   });
 }
@@ -86,7 +113,7 @@ if (Platform.OS === "android") {
         : Notifications.registerTaskAsync(notificationResponseTaskName),
     )
     .catch((error) => {
-      console.warn("Failed to register notification response task", error);
+      warnDev("Failed to register notification response task", error);
     });
 }
 
@@ -167,7 +194,7 @@ export function clearLastNotificationResponse(): void {
   try {
     Notifications.clearLastNotificationResponse();
   } catch (error) {
-    console.warn("Failed to clear last notification response", error);
+    warnDev("Failed to clear last notification response", error);
   }
 }
 
@@ -178,8 +205,15 @@ async function consumePersistedNotificationResponseAsync(): Promise<Notification
 
     await AsyncStorage.removeItem(pendingNotificationResponseKey);
     try {
-      const response: unknown = JSON.parse(raw);
-      return isNotificationResponse(response) ? response : null;
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && "response" in parsed && "principalId" in parsed) {
+        const stored = parsed as StoredNotificationResponse;
+        if (stored.principalId && activePushPrincipalId && stored.principalId !== activePushPrincipalId) {
+          return null;
+        }
+        return isNotificationResponse(stored.response) ? stored.response : null;
+      }
+      return isNotificationResponse(parsed) ? parsed : null;
     } catch {
       return null;
     }
@@ -202,7 +236,7 @@ export async function consumeLastNotificationResponseAsync(): Promise<Notificati
     if (response) clearLastNotificationResponse();
     return response;
   } catch (error) {
-    console.warn("Failed to get last notification response", error);
+    warnDev("Failed to get last notification response", error);
     return null;
   }
 }
@@ -211,19 +245,19 @@ export async function registerForPushNotificationsAsync(): Promise<
   string | null
 > {
   if (!Device.isDevice) {
-    console.warn("Expo push token unavailable: use a physical device or dev build.");
+    warnDev("Expo push token unavailable: use a physical device or dev build.");
     return null;
   }
 
   try {
     const permission = await requestPushNotificationPermissionAsync();
     if (!isPermissionGranted(permission)) {
-      console.warn("Expo push token unavailable: notification permission denied.");
+      warnDev("Expo push token unavailable: notification permission denied.");
       return null;
     }
 
     if (!expoPushProjectId) {
-      console.warn("Expo push token unavailable: missing EAS project id.");
+      warnDev("Expo push token unavailable: missing EAS project id.");
       return null;
     }
 
@@ -239,13 +273,13 @@ export async function registerForPushNotificationsAsync(): Promise<
       Platform.OS === "android" &&
       message.includes("Default FirebaseApp is not initialized")
     ) {
-      console.warn(
+      warnDev(
         "Push registration requires Android FCM setup (google-services.json and a rebuilt app).",
       );
       return null;
     }
 
-    console.warn("Failed to register for push notifications", error);
+    warnDev("Failed to register for push notifications", error);
     return null;
   }
 }

@@ -13,7 +13,6 @@ import { useGuestAccess } from "@/context/guest-access-context";
 import { GuideStep } from "@/context/app-guide-context";
 import { useVisualPreview } from "@/context/visual-preview-context";
 import { fixtureHotlines } from "@/features/main-fixtures";
-import { useAppColors } from "@/hooks/use-app-colors";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useMainPageScroll } from "@/hooks/use-main-page-scroll";
 import { useManualRefresh } from "@/hooks/use-manual-refresh";
@@ -21,19 +20,20 @@ import { useScopedRead } from "@/hooks/use-scoped-read";
 import { fetchHotlines, type HotlineCategory } from "@/services/hotlines";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import { Building2, Flame, Hospital, ShieldCheck } from "lucide-react-native";
+import { resolveHotlineCategoryIcon } from "@/components/brand-icons";
 import { useEffect, useRef, useState } from "react";
-import { RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLocale } from "@/i18n/locale-context";
 import { ContactCard } from "./contact-card";
 import { EmergencyCard } from "./emergency-card";
 export default function HotlinesScreen() {
   const insets = useSafeAreaInsets(),
     { session } = useAuthSession(),
     { publicFixtures: fixtures } = useVisualPreview(),
-    [primary] = useAppColors(["primary"]),
     router = useRouter(),
-    { width } = useWindowDimensions();
+    { width, fontScale } = useWindowDimensions();
+  const { locale, t } = useLocale();
   const { guest, requestSignIn } = useGuestAccess();
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState<HotlineCategory | null>(null),
@@ -147,11 +147,11 @@ export default function HotlinesScreen() {
         }}
       >
         <PreviewLabel />
-        <MainPageHeader title="Hotlines" />
+        <MainPageHeader title={t("hotlines.title")} />
         <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder="Search a hotline or category"
+          placeholder={t("hotlines.searchPlaceholder")}
         />
         <GuideStep chapter="hotlines" target="emergency" onActivate={() => scrollRef.current?.scrollTo({ y: 0, animated: false })}>
           <EmergencyCard />
@@ -161,13 +161,17 @@ export default function HotlinesScreen() {
           <DataState
             loading
             loadingLayout="contact"
-            title="Loading the hotline directory"
+            title={t("hotlines.loadingDirectory")}
           />
         ) : !fixtures && !data.data && data.error ? (
           <DataState
-            title="The directory couldn’t load"
-            description="Reconnect and try again to get agency contacts. For an emergency, you can still hold to call 911."
-            actionLabel="Try again"
+            title={t("hotlines.directoryFailed")}
+            description={
+              locale === "en"
+                ? "Reconnect and try again to get agency contacts. For an emergency, you can still hold to call 911."
+                : t("hotlines.directoryFailedBody")
+            }
+            actionLabel={t("common.retry")}
             onAction={refresh}
           />
         ) : query ? (
@@ -177,9 +181,13 @@ export default function HotlinesScreen() {
             ))
           ) : (
             <DataState
-              title="No matching hotlines"
-              description="Try another name, number or category."
-              actionLabel="Clear search"
+              title={t("hotlines.noMatches")}
+              description={
+                locale === "en"
+                  ? "Try another name, number or category."
+                  : t("hotlines.noMatchesBody")
+              }
+              actionLabel={t("search.clearSearch")}
               onAction={() => setQuery("")}
             />
           )
@@ -205,10 +213,11 @@ export default function HotlinesScreen() {
             onAction={refresh}
           />
         ) : null}
+        {!query.trim() ? (
         <GuideStep chapter="hotlines" target="categories" className="gap-3" onActivate={() => scrollRef.current?.scrollToEnd({ animated: false })}>
         <View className="flex-row items-center justify-between">
-          <Text weight="semibold" style={{ fontSize: 16, lineHeight: 22 }}>
-            {guest ? "Browse categories" : "Pinned categories"}
+          <Text size="base" weight="semibold" className="leading-snug">
+            {guest ? t("hotlines.browseCategories") : t("hotlines.pinnedCategories")}
           </Text>
           <Button
             size="sm"
@@ -218,7 +227,7 @@ export default function HotlinesScreen() {
             }
           >
             <Text className="text-primary" size="xs" weight="semibold">
-              {guest ? "Sign in to pin" : "Customize"}
+              {guest ? t("hotlines.signInToPin") : t("hotlines.customize")}
             </Text>
           </Button>
         </View>
@@ -230,30 +239,30 @@ export default function HotlinesScreen() {
                 (c.name.toLowerCase().includes(query.toLowerCase()) || !query),
             )
             .map((c) => {
-              const Icon = /police/i.test(c.name)
-                ? ShieldCheck
-                : /fire/i.test(c.name)
-                  ? Flame
-                  : /hospital|health/i.test(c.name)
-                    ? Hospital
-                    : Building2;
+              const Icon = resolveHotlineCategoryIcon(c.name);
               return (
-                <Button
+                <Pressable
                   key={c.id}
-                  variant="secondary"
-                  className="rounded-xl bg-card"
+                  accessibilityRole="button"
+                  accessibilityLabel={c.name}
+                  className="rounded-lg bg-card flex-row items-center gap-2 px-2.5 py-2.5"
                   style={{
                     width: Math.floor((width - 44) / 2),
-                    minHeight: 68,
-                    justifyContent: "flex-start",
-                    paddingHorizontal: 12,
+                    height: Math.max(84, Math.ceil(68 * fontScale + 16)),
                   }}
                   onPress={() => setCategory(c)}
-                  startContent={<Icon size={22} color={primary} />}
-                  labelClassName="text-sm"
                 >
-                  {c.name}
-                </Button>
+                  <Icon size={34} />
+                  <Text
+                    size="sm"
+                    weight="semibold"
+                    numberOfLines={3}
+                    ellipsizeMode="tail"
+                    className="flex-1 leading-snug"
+                  >
+                    {c.name}
+                  </Text>
+                </Pressable>
               );
             })}
         </View>
@@ -262,9 +271,10 @@ export default function HotlinesScreen() {
           fullWidth
           onPress={() => router.push("/hotline-directory")}
         >
-          View all hotlines
+          {t("hotlines.viewAll")}
         </Button>
         </GuideStep>
+        ) : null}
       </ScrollView>
 
       <BottomSheet
@@ -330,7 +340,7 @@ export default function HotlinesScreen() {
           </BottomSheet.Body>
           <BottomSheet.Footer>
             <Button fullWidth onPress={() => setCustomize(false)}>
-              Done
+              {t("common.done")}
             </Button>
           </BottomSheet.Footer>
         </BottomSheet.Content>

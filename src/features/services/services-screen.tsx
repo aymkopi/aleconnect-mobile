@@ -6,16 +6,18 @@ import { ReportPage } from "@/features/reports/components/report-page";
 import { SearchField } from "@/components/search-field";
 import { Text } from "@/components/panelui/text";
 import { openContact } from "@/features/hotlines/contact-card";
+import { useLocale } from "@/i18n/locale-context";
 import { searchServices, serviceGroups } from "./catalog";
 import { ServiceRow } from "./service-row";
 export default function ServicesScreen() {
+  const { t } = useLocale();
   const router = useRouter();
   const { guest, openFeature } = useGuestAccess();
   const [query, setQuery] = useState("");
   const rows = searchServices(query);
   return (
     <ReportPage
-      title="Explore services"
+      title={t("services.title")}
       onBack={() =>
         router.canGoBack() ? router.back() : router.replace("/home")
       }
@@ -23,7 +25,7 @@ export default function ServicesScreen() {
       <SearchField
         value={query}
         onChangeText={setQuery}
-        placeholder="Search services"
+        placeholder={t("common.search")}
       />
       {serviceGroups.map((group) => {
         const visible = group.services.filter((s) => rows.some((row) => row.id === s.id));
@@ -42,7 +44,7 @@ export default function ServicesScreen() {
       {guest ? <Text muted size="xs">Preview services as a guest. Sign in to create reports and manage your account.</Text> : null}
       {!rows.length ? (
         <Text muted size="sm">
-          No matching services. Try a different search.
+          {t("search.noResults")}
         </Text>
       ) : null}
     </ReportPage>

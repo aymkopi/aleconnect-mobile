@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, useEffect } from "react";
 import { View } from "react-native";
 import { type Href, useRouter } from "expo-router";
 import { IdCard, UserRound } from "lucide-react-native";
+import { Text } from "@/components/panelui/text";
 import { Button } from "@/components/panelui/button";
 import { Dialog } from "@/components/panelui/dialog";
 import { ReportPage } from "@/features/reports/components/report-page";
@@ -11,6 +12,7 @@ import { AccountPasswordVerificationFields, useAccountPasswordVerification } fro
 import { presentAccountLinkError } from "@/features/accounts/contract";
 import { consumerAccountLinkRequestStatusLabel } from "@/features/accounts/status";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { useLocale } from "@/i18n/locale-context";
 import { PANELUI_PREVIEW } from "@/constants/panelui-preview";
 import {
   ProfileGate,
@@ -29,6 +31,7 @@ function LinkAccount({ identity }: { identity: ProfileIdentity }) {
   const router = useRouter(),
     current = useProfileTask(identity),
     { signOut } = useAuthSession();
+  const { t } = useLocale();
   const [number, setNumber] = useState(""),
     [name, setName] = useState(""),
     [password, setPassword] = useState(""),
@@ -136,7 +139,7 @@ function LinkAccount({ identity }: { identity: ProfileIdentity }) {
   return (
     <>
       <ReportPage
-        title="Link an account"
+        title={t("profile.linkAccountTitle")}
         onBack={back}
         footer={
           !ready ? (
@@ -176,14 +179,22 @@ function LinkAccount({ identity }: { identity: ProfileIdentity }) {
             />
           </>
         ) : verifying ? (
-          <AccountPasswordVerificationFields verification={verification} />
+          <>
+            <Text size="xs" weight="semibold" className="text-primary">
+              {t("account.stepVerifyLogin")}
+            </Text>
+            <AccountPasswordVerificationFields
+              verification={verification}
+              description="First, confirm your ALEConnect sign-in password before adding another account."
+            />
+          </>
         ) : view === "sent" ? (
           <>
             <ProfileHeading
               title="Request received"
               description="Keep using your current account while ALECO reviews your request."
             />
-            <View className="gap-3 rounded-xl bg-card p-4">
+            <View className="gap-3 rounded-lg bg-card p-4">
               <DetailRow label="Requested account" value={"ALECO ••" + number.slice(-4)} />
               <DetailRow label="Registered name" value={name} />
               <DetailRow label="Status" value={status} />
@@ -211,7 +222,7 @@ function LinkAccount({ identity }: { identity: ProfileIdentity }) {
               title="Review your request"
               description="Make sure these match the details on your ALECO bill."
             />
-            <View className="gap-4 rounded-xl bg-card p-4">
+            <View className="gap-4 rounded-lg bg-card p-4">
               <DetailRow label="ALECO account number" value={number} />
               <DetailRow label="Registered name" value={name} />
               <DetailRow label="Account password" value="Entered securely" />
@@ -226,12 +237,15 @@ function LinkAccount({ identity }: { identity: ProfileIdentity }) {
           </>
         ) : (
           <>
+            <Text size="xs" weight="semibold" className="text-primary">
+              {t("account.stepServicePassword")}
+            </Text>
             <ProfileHeading
               title="Add another ALECO account"
-              description="Use the details on your bill and the current password for that service account."
+              description="Use the details on your bill and the password for that service account."
             />
             <ProfileField
-              label="Account number"
+              label={t("auth.accountNumber")}
               Icon={IdCard}
               keyboardType="number-pad"
               value={number}
@@ -303,7 +317,7 @@ function LinkAccount({ identity }: { identity: ProfileIdentity }) {
           </Dialog.Description>
           <Dialog.Footer>
             <Button variant="outline" onPress={() => setHelp(false)}>
-              Close
+              {t("common.close")}
             </Button>
             <Button
               onPress={() => {
@@ -311,7 +325,7 @@ function LinkAccount({ identity }: { identity: ProfileIdentity }) {
                 router.push("/profile/help" as Href);
               }}
             >
-              Contact ALECO
+              {t("auth.contactAleco")}
             </Button>
           </Dialog.Footer>
         </Dialog.Content>

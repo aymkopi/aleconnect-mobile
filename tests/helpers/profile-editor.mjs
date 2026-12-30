@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../../src/i18n/messages.ts";
 
 export const nodes = tree => !tree || typeof tree !== "object" ? [] : Array.isArray(tree) ? tree.flatMap(nodes)
   : [tree, ...nodes(tree.props?.children), ...nodes(tree.props?.footer)];
@@ -30,7 +31,9 @@ export async function profileEditor(t, options = {}) {
     "react-native": { View: "View", Linking: { openSettings: async () => calls.push(["settings"]) } },
     "expo-router": { useRouter: () => ({ canGoBack: () => true, back: () => routes.push("back"), replace: v => routes.push(v) }),
       useNavigation: () => ({ addListener: () => () => {} }), useFocusEffect: fn => react.useEffect(fn, [fn]), useLocalSearchParams: () => ({}) },
-    "lucide-react-native": { Camera: "Camera", Mail: "Mail", MapPin: "MapPin", Phone: "Phone", X: "X" },
+    "lucide-react-native": { Camera: "Camera", Gauge: "Gauge", Mail: "Mail", MapPin: "MapPin", Phone: "Phone", X: "X", Zap: "Zap" },
+    "@/components/panelui/badge": { Badge: "Badge" },
+    "@/components/panelui/separator": { Separator: "Separator" },
     "@/components/panelui/avatar": { Avatar: part("Avatar", ["Badge"]) },
     "@/components/panelui/file-upload": { FileUpload: part("FileUpload", ["Trigger"]) },
     "@/components/panelui/button": { Button: "Button" }, "@/components/panelui/text": { Text: "Text" },
@@ -62,6 +65,7 @@ export async function profileEditor(t, options = {}) {
       uploadCurrentUserAvatar: async (...args) => { calls.push(["photo", ...args]);
         if (options.photoError && photoAttempts++ === 0) throw Error("Upload unavailable"); return "https://assets.example/new"; } },
     "@/services/reports": {}, "@/features/reports/creation-fixtures": { creationFixtureMeta: {} },
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: key => translate("en", key) }) },
     "@/features/reports/data": { emptyComplaintMeta: { barangays: [], municipalities: [] } },
     "@/features/reports/address": { readReportCoordinates: () => null }, "@/features/reports/contract": { isWithinAlbay: () => true },
     "@/utils/avatar-image-processing": { compressAvatarToStrictLimit: async uri => { calls.push(["compress", uri]);

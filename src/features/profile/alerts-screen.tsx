@@ -1,11 +1,15 @@
 import { DataNotice, DataState } from "@/components/data-state";
+import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
 import { Dialog } from "@/components/panelui/dialog";
+import { Micro } from "@/components/panelui/micro";
+import { Separator } from "@/components/panelui/separator";
 import { Switch } from "@/components/panelui/switch";
 import { Text } from "@/components/panelui/text";
 import { PANELUI_PREVIEW } from "@/constants/panelui-preview";
 import { ReportPage } from "@/features/reports/components/report-page";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { useScopedRead } from "@/hooks/use-scoped-read";
 import {
   fetchNotificationSettings,
@@ -31,19 +35,23 @@ import {
   useProfileTask,
   type ProfileIdentity,
 } from "./profile-ui";
+
 function payload(value: NotificationSettingsResult) {
   return {
     ...value.preferences,
   };
 }
+
 export default function AlertsScreen() {
   return (
     <ProfileGate>{(identity) => <Alerts identity={identity} />}</ProfileGate>
   );
 }
+
 function Alerts({ identity }: { identity: ProfileIdentity }) {
   const router = useRouter(),
     current = useProfileTask(identity),
+    { t } = useLocale(),
     [primary, muted] = useAppColors(["primary", "muted-foreground"]);
   const read = useScopedRead(identity.key, () =>
     identity.fixture
@@ -55,7 +63,7 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
     [error, setError] = useState(""),
     [saving, setSaving] = useState(false),
     [retry, setRetry] = useState(0),
-    [online, setOnline] = useState(identity.fixture),
+    [online, setOnline] = useState(true),
     [permission, setPermission] = useState(
       identity.fixture ? "Allowed" : "Checking",
     ),
@@ -67,6 +75,7 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
   const { data: loaded, busy: loading, reload: refresh } = read;
   const signature = draft ? JSON.stringify(payload(draft)) : "",
     dirty = !!signature && signature !== saved;
+
   // Hydrate each new server snapshot once while preserving an unsaved draft.
   useEffect(() => {
     if (!loaded || loaded === hydrated.current) return;
@@ -76,16 +85,19 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
       setDraft(loaded);
       setSaved(JSON.stringify(payload(loaded)));
     }
-  }, [loaded, draft, dirty]); // Preserve unsaved drafts when a fresh snapshot arrives.
+  }, [loaded, draft, dirty]);
+
   useEffect(() => {
     if (identity.fixture) return;
     return NetInfo.addEventListener((s) => {
       setOnline(s.isConnected === true && s.isInternetReachable !== false);
     });
   }, [identity.fixture]);
+
   useEffect(() => {
     if (online && !identity.fixture) void refresh(true);
   }, [online, identity.fixture, refresh]);
+
   useEffect(() => {
     if (identity.fixture) return;
     async function check() {
@@ -105,6 +117,7 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
     });
     return () => sub.remove();
   }, [identity.fixture, current]);
+
   useEffect(() => {
     if (
       !draft ||
@@ -163,6 +176,7 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
     refresh,
     retry,
   ]);
+
   function leave() {
     if (router.canGoBack()) router.back();
     else router.replace("/profile");
@@ -176,6 +190,7 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
     leave();
   }
   const allowLeave = useProfileBackGuard(saving || deviceBusy || dirty, back);
+
   function update(
     field: "receivePushNotifications" | "receiveAdvisories",
     value: boolean,
@@ -186,6 +201,7 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
       d ? { ...d, preferences: { ...d.preferences, [field]: value } } : d,
     );
   }
+
   async function setup() {
     if (deviceBusy) return;
     setDeviceBusy(true);
@@ -228,9 +244,21 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
       if (current()) setDeviceBusy(false);
     }
   }
+
+  const permissionVariant =
+    permission === "Blocked"
+      ? "destructive"
+      : permission === "Not allowed"
+        ? "warning"
+        : permission === "Allowed"
+          ? "success"
+          : "secondary";
+  const showSaveMicro =
+    saving || loading || error || read.error || dirty || !online || loaded?.isStale;
+
   return (
     <>
-      <ReportPage title="Alerts & notifications" onBack={back}>
+      <ReportPage title={t("account.alerts")} onBack={back}>
         {!draft ? (
           loading ? (
             <DataState
@@ -242,12 +270,12 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
             <DataState
               title="Settings couldn’t load"
               description="Connect to load your preferences for the first time. Your saved choices have not been changed."
-              actionLabel="Try again"
+              actionLabel={t("common.retry")}
               onAction={() => void refresh(true)}
             />
           )
         ) : (
-          <>
+          <View className="gap-5">
             {!online || loaded?.isStale ? (
               <ProfileNotice
                 title="Saved view, waiting for connection"
@@ -258,137 +286,210 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
                 }
               />
             ) : null}
-            <Text size="sm" weight="semibold" accessibilityRole="header">
-              Receive notifications
-            </Text>
-            <View className="gap-3 rounded-xl bg-card p-3">
-              <View className="flex-row items-center gap-2">
-                <Bell size={18} color={muted} />
-                <View className="flex-1 gap-1">
-                  <Text size="sm" weight="semibold">
-                    Push notifications
-                  </Text>
-                  <Text size="xs" muted>
-                    Alerts on this device.
-                  </Text>
-                </View>
-                <Switch
-                  value={draft.preferences.receivePushNotifications}
-                  disabled={saving}
-                  accessibilityLabel="Push notifications"
-                  onValueChange={(v) => update("receivePushNotifications", v)}
-                />
-              </View>
-              <View className="h-px bg-border" />
-              <View className="flex-row items-center gap-2">
-                <Zap size={18} color={primary} />
-                <View className="flex-1 gap-1">
-                  <Text size="sm" weight="semibold">
-                    Power advisories
-                  </Text>
-                  <Text size="xs" muted>
-                    Outages and restoration updates.
-                  </Text>
-                </View>
-                <Switch
-                  value={draft.preferences.receiveAdvisories}
-                  disabled={saving}
-                  accessibilityLabel="Power advisories"
-                  onValueChange={(v) => update("receiveAdvisories", v)}
-                />
-              </View>
-              <View className="h-px bg-border" />
-              <View className="flex-row items-center gap-2">
-                <Bell size={16} color={muted} />
-                <Text size="xs" className="flex-1">
-                  Device permission
-                </Text>
-                <Text size="xs" className="text-primary">
-                  {permission}
-                </Text>
-              </View>
-              <Button
-                size="sm"
-                variant="ghost"
-                loading={deviceBusy}
-                onPress={() =>
-                  permission === "Blocked"
-                    ? void Linking.openSettings().catch(() =>
-                        setDeviceError(
-                          "Open device settings to allow notifications.",
-                        ),
-                      )
-                    : void setup()
-                }
-              >
-                {permission === "Blocked"
-                  ? "Open device settings"
-                  : "Set up device alerts"}
-              </Button>
-            </View>
-            {deviceError ? (
-              <ProfileNotice
-                title="Device setup incomplete"
-                description={deviceError}
-                danger
-              />
-            ) : null}
-            {deviceRegistered &&
-            permission === "Allowed" &&
-            !deviceBusy &&
-            !deviceError ? (
-              <Text
-                size="xs"
-                className="text-primary"
-                accessibilityLiveRegion="polite"
-              >
-                {identity.fixture
-                  ? "Visual fixture; device setup simulated"
-                  : "Device alerts are ready"}
+
+            <View className="gap-2">
+              <Text size="xs" weight="medium" muted className="px-0.5" accessibilityRole="header">
+                Receive notifications
               </Text>
-            ) : null}
-            <Text size="xs" muted accessibilityLiveRegion="polite">
-              {saving || loading
-                ? "Saving preferences…"
-                : error || read.error
-                  ? "Preferences not synced"
-                  : dirty || !online || loaded?.isStale
-                    ? "Preferences waiting to sync"
-                    : identity.fixture ? "Local preview" : "Preferences synced"}
-            </Text>
-            <Text size="sm" weight="semibold" accessibilityRole="header">
-              Automatic account coverage
-            </Text>
-            <Text size="sm" muted>
-              Advisory alerts follow the selected location of every linked ALECO account. Coverage updates automatically when an account location changes.
-            </Text>
-            {identity.account.accounts.map((account) => {
-              const coverage = draft.accountCoverage?.find((item) => item.serviceAccountId === account.id);
-              return (
-                <View key={account.id} className="gap-2 rounded-xl bg-card p-3">
-                  <Text size="sm" weight="semibold">{account.accountNumber || account.registeredName || "ALECO account"}</Text>
-                  <Text size="sm" muted>{account.address || "No account location selected"}</Text>
-                  <Text size="sm">
-                    {coverage?.feeders.length
-                      ? coverage.feeders.map((feeder) => feeder.name).join(", ")
-                      : !coverage
-                        ? "Refresh settings to load this account’s coverage."
-                        : !coverage.barangayPsgc
-                          ? "Select this account’s location in Account details to set up feeder coverage."
-                          : "Feeder coverage is not available for this account location yet."}
-                  </Text>
+              <View className="overflow-hidden rounded-lg bg-card">
+                <View className="flex-row items-center gap-3 px-4 py-3.5" style={{ minHeight: 62 }}>
+                  <View className="h-9 w-9 items-center justify-center rounded-full bg-accent">
+                    <Bell size={18} color={primary} />
+                  </View>
+                  <View className="flex-1 gap-0.5 min-w-0">
+                    <Text size="sm" weight="semibold">
+                      {t("profile.pushTitle")}
+                    </Text>
+                    <Text size="xs" muted>
+                      Alerts on this device
+                    </Text>
+                  </View>
+                  <Switch
+                    value={draft.preferences.receivePushNotifications}
+                    disabled={saving}
+                    accessibilityLabel={t("profile.pushTitle")}
+                    onValueChange={(v) => update("receivePushNotifications", v)}
+                  />
                 </View>
-              );
-            })}
-            <Text size="xs" muted>
-              Accounts without feeder coverage receive only advisories addressed to everyone. You can browse all advisories at any time.
-            </Text>
+                <View className="px-4">
+                  <Separator />
+                </View>
+                <View className="flex-row items-center gap-3 px-4 py-3.5" style={{ minHeight: 62 }}>
+                  <View className="h-9 w-9 items-center justify-center rounded-full bg-info-soft">
+                    <Zap size={18} color={primary} />
+                  </View>
+                  <View className="flex-1 gap-0.5 min-w-0">
+                    <Text size="sm" weight="semibold">
+                      Power advisories
+                    </Text>
+                    <Text size="xs" muted>
+                      Outages and restoration updates
+                    </Text>
+                  </View>
+                  <Switch
+                    value={draft.preferences.receiveAdvisories}
+                    disabled={saving}
+                    accessibilityLabel="Power advisories"
+                    onValueChange={(v) => update("receiveAdvisories", v)}
+                  />
+                </View>
+              </View>
+              {showSaveMicro ? (
+                <Micro
+                  floating={false}
+                  tone={
+                    error || read.error
+                      ? "destructive"
+                      : dirty || !online || loaded?.isStale
+                        ? "warning"
+                        : "info"
+                  }
+                >
+                  <Micro.Summary
+                    label={
+                      saving || loading
+                        ? "Saving preferences…"
+                        : error || read.error
+                          ? t("alerts.saveRetry")
+                          : t("alerts.savingOnline")
+                    }
+                  />
+                </Micro>
+              ) : (
+                <Text size="xs" muted className="px-0.5" accessibilityLiveRegion="polite">
+                  {identity.fixture ? "Local preview" : "Preferences saved automatically"}
+                </Text>
+              )}
+            </View>
+
+            <View className="gap-2">
+              <Text size="xs" weight="medium" muted className="px-0.5" accessibilityRole="header">
+                This device
+              </Text>
+              <View className="overflow-hidden rounded-lg bg-card">
+                <View className="flex-row items-center gap-3 px-4 py-3.5" style={{ minHeight: 54 }}>
+                  <Bell size={18} color={muted} />
+                  <Text size="sm" weight="medium" className="flex-1">
+                    Device permission
+                  </Text>
+                  <Badge
+                    variant={permissionVariant}
+                    className="rounded-full px-2.5 py-0.5"
+                    labelClassName="text-xs font-medium leading-4"
+                  >
+                    {permission}
+                  </Badge>
+                </View>
+                <View className="px-4">
+                  <Separator />
+                </View>
+                <View className="px-4 py-2.5">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={deviceBusy}
+                    onPress={() =>
+                      permission === "Blocked"
+                        ? void Linking.openSettings().catch(() =>
+                            setDeviceError(
+                              "Open device settings to allow notifications.",
+                            ),
+                          )
+                        : void setup()
+                    }
+                  >
+                    {permission === "Blocked"
+                      ? "Open device settings"
+                      : permission === "Allowed"
+                        ? "Refresh device registration"
+                        : "Set up device alerts"}
+                  </Button>
+                </View>
+              </View>
+              {deviceError ? (
+                <ProfileNotice
+                  title="Device setup incomplete"
+                  description={deviceError}
+                  danger
+                />
+              ) : null}
+              {deviceRegistered &&
+              permission === "Allowed" &&
+              !deviceBusy &&
+              !deviceError ? (
+                <Text
+                  size="xs"
+                  className="px-0.5 text-primary"
+                  accessibilityLiveRegion="polite"
+                >
+                  {identity.fixture
+                    ? "Visual fixture; device setup simulated"
+                    : "Device alerts are ready"}
+                </Text>
+              ) : null}
+            </View>
+
+            <View className="gap-2">
+              <Text size="xs" weight="medium" muted className="px-0.5" accessibilityRole="header">
+                {t("alerts.coverageTitle")}
+              </Text>
+              <Text size="xs" muted className="px-0.5 leading-4">
+                Advisory alerts follow each linked account’s saved location and update automatically when changed.
+              </Text>
+              <View className="overflow-hidden rounded-lg bg-card">
+                {identity.account.accounts.map((account, index) => {
+                  const coverage = draft.accountCoverage?.find(
+                    (item) => item.serviceAccountId === account.id,
+                  );
+                  const hasFeeders = Boolean(coverage?.feeders.length);
+                  const title =
+                    account.registeredName && account.accountNumber
+                      ? `${account.registeredName} · ••${account.accountNumber.slice(-4)}`
+                      : account.accountNumber
+                        ? `ALECO · ••${account.accountNumber.slice(-4)}`
+                        : account.registeredName || "ALECO account";
+                  const feederStatus = hasFeeders
+                    ? coverage!.feeders.map((feeder) => feeder.name).join(", ")
+                    : !coverage
+                      ? "Refresh settings to load this account’s coverage."
+                      : !coverage.barangayPsgc
+                        ? "Select this account’s location in Account details to turn on local outage alerts."
+                        : t("alerts.localUnavailable");
+                  return (
+                    <View key={account.id}>
+                      {index > 0 ? (
+                        <View className="px-4">
+                          <Separator />
+                        </View>
+                      ) : null}
+                      <View className="gap-1 px-4 py-3.5">
+                        <Text size="sm" weight="semibold">
+                          {title}
+                        </Text>
+                        <Text size="xs" muted>
+                          {account.address || "No account location selected"}
+                        </Text>
+                        <Text
+                          size="xs"
+                          weight={hasFeeders ? "medium" : "normal"}
+                          muted={!hasFeeders}
+                          className={hasFeeders ? "pt-0.5 text-primary" : "pt-0.5"}
+                        >
+                          {feederStatus}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text size="xs" muted className="px-0.5 leading-4">
+                Addresses without local outage alerts still receive all general advisories. Report updates are sent to your ALECO account.
+              </Text>
+            </View>
+
             <Button variant="outline" onPress={() => router.push("/advisories")}>
               Browse all advisories
             </Button>
-            <Text size="xs" muted>
-              Report updates are sent to your ALECO account.
-            </Text>
 
             {error ? (
               <>
@@ -423,9 +524,10 @@ function Alerts({ identity }: { identity: ProfileIdentity }) {
                 Refresh saved settings
               </Button>
             ) : null}
-          </>
+          </View>
         )}
       </ReportPage>
+
       <Dialog open={discard} onOpenChange={setDiscard}>
         <Dialog.Content>
           <Dialog.Title>Leave unsaved preferences?</Dialog.Title>

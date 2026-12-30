@@ -39,7 +39,7 @@ export function OfflineMapSetup({ onReady }: { onReady?: (ready: boolean) => voi
     } else await start();
   }
   const downloading = status.state === "downloading";
-  return <View className="gap-2 rounded-xl bg-card p-4">
+  return <View className="gap-2 rounded-lg bg-card p-4">
     <View className="flex-row items-center justify-between gap-3">
       <Text weight="semibold">Albay map</Text>
       <Text size="sm" muted accessibilityLiveRegion="polite">{status.state === "ready" ? "Ready offline" : downloading ? `${Math.floor(status.percentage)}%` : status.state === "paused" ? "Paused" : "Setup required"}</Text>

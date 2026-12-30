@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../src/i18n/messages.ts";
 import { manualRefreshHarness } from "./manual-refresh-harness.mjs";
 import * as presentation from "../src/features/advisories/presentation.ts";
 const source = await readFile(
@@ -48,6 +49,7 @@ function harness() {
   const jsx = (type, props) =>
     typeof type === "function" ? type(props) : { type, props };
   const modules = {
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (key) => translate("en", key) }) },
     "@/components/data-state": { DataState: "DataState", DataNotice: "DataNotice" },
     react: { useEffect: () => {}, useState: (v) => [v, () => {}], useMemo: (f) => f() },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
@@ -163,6 +165,7 @@ function harness() {
     "Field",
     "Spinner",
     "EmptyState",
+    "Separator",
   ])
     modules[
       "@/components/panelui/" +

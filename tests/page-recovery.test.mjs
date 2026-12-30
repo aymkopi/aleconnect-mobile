@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../src/i18n/messages.ts";
 import { manualRefreshHarness } from "./manual-refresh-harness.mjs";
 
 async function renderAdvisories(feed, query = "", tab = "all", dimensions = { width: 393, fontScale: 1 }) {
@@ -13,26 +14,33 @@ async function renderAdvisories(feed, query = "", tab = "all", dimensions = { wi
   const modules = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react": { useRef: value => ({ current: value }), useState: () => { const i = slot++; return [state[i], value => { state[i] = typeof value === "function" ? value(state[i]) : value; }]; } },
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (key) => translate("en", key) }) },
     "@/context/app-guide-context": { GuideStep: "View" },
     "react-native": { View: "View", FlatList: "FlatList", useWindowDimensions: () => dimensions },
     "expo-router": { useRouter: () => ({ push: path => calls.push(path) }) },
     "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     "lucide-react-native": { Megaphone: "Megaphone", Search: "Search" },
+    "@/components/brand-icons": { NoActiveOutagesSpot: "NoActiveOutagesSpot" },
     "@/context/guest-access-context": { useGuestAccess: () => ({ guest: false }) },
     "@/hooks/use-auth-session": { useAuthSession: () => ({ session: { user: { id: "consumer" } } }) },
     "@/hooks/use-consumer-account": { useConsumerAccount: () => ({ accountContext: { identityUserId: "consumer" } }) },
     "@/hooks/use-main-page-scroll": { useMainPageScroll: () => ({ current: null }) },
     "@/components/floating-app-bar": { appScrollableBottomPadding: () => 100 },
     "@/components/main-page-header": { MainPageHeader: "MainPageHeader" },
+    "@/components/notification-button": { NotificationButton: "NotificationButton" },
     "@/components/search-field": { SearchField: "SearchField" },
     "@/components/preview-label": { PreviewLabel: "PreviewLabel" },
     "@/components/data-state": { DataState: "DataState", DataNotice: "DataNotice" },
     "@/components/panelui/text": { Text: "Text" },
     "@/components/panelui/radio-group": { RadioGroup: Object.assign("RadioGroup", { Item: "RadioItem" }) },
     "@/components/panelui/button": { Button: "Button" },
+    "@/components/panelui/empty-state": { EmptyState: Object.assign("EmptyState", { Header: "EmptyStateHeader", Title: "Text", Description: "Text", Content: "EmptyStateContent" }) },
+    "@/components/panelui/separator": { Separator: "Separator" },
     "@/components/panelui/tabs": { Tabs },
+    "@/utils/manila-time": { parseApiInstant: (v) => (v ? new Date(v) : null) },
+    "./featured-update-card": { FeaturedUpdateCard: "FeaturedUpdateCard" },
     "./publisher-card": { PublisherCard: "PublisherCard" },
-    "./presentation": { matchesUpdate: item => !query || item.title.includes(query), updateRoute: item => item.id },
+    "./presentation": { matchesUpdate: item => !query || item.title.includes(query), selectHighlightedUpdate: (items) => (items[0] ? { item: items[0], reason: "latest" } : null), updateRoute: item => item.id },
     "./use-update-feed": { useUpdateFeed: () => feed },
   };
   modules["@/hooks/use-manual-refresh"] = manualRefreshHarness(modules.react);
@@ -85,7 +93,7 @@ test("loading is indeterminate and clearing an empty search preserves its tab", 
   assert.equal(filtered.states[0].props.title, "No matching updates");
   assert.equal(filtered.states[0].props.onAction, undefined);
   const header = filtered.list.props.ListHeaderComponent;
-  assert.equal(filtered.find(header, "SearchField")[0].props.isClearable, false);
+  assert.equal(filtered.find(header, "SearchField")[0].props.isClearable, undefined);
   const clear = filtered.find(header, "Button").filter(node => node.props.children === "Clear search");
   assert.equal(clear.length, 1);
   clear[0].props.onPress();
@@ -97,8 +105,8 @@ test("refresh failure keeps loaded publisher cards and offers a refresh action",
   const items = [{ id: "one", title: "Notice" }, { id: "two", title: "Story" }];
   const view = await renderAdvisories({ ...base, items, data: { items }, error: "Offline", errorSource: "load", reload: async () => { refreshes++; } });
   assert.equal(view.states.length, 0);
-  assert.equal(view.find(view.list.props.ListHeaderComponent, "PublisherCard")[0].props.item.id, "one");
-  assert.equal(view.list.props.data[0].id, "two");
+  assert.equal(view.find(view.list.props.ListHeaderComponent, "FeaturedUpdateCard")[0].props.item.id, "one");
+  assert.equal(view.list.props.data[0].items[0].id, "two");
   assert.equal(view.notices[0].props.title, "Could not refresh updates");
   view.notices[0].props.onAction();
   assert.equal(refreshes, 1);
@@ -110,12 +118,11 @@ test("the story heading matches the card gap on both sides and only appears with
   const header = view.list.props.ListHeaderComponent;
   const feed = view.find(header, "View").find(node => node.props.target === "feed");
   const cardGap = view.list.props.ItemSeparatorComponent().props.style.height;
-  assert.equal(cardGap, 12);
+  assert.equal(cardGap, 16);
   assert.equal(feed.props.style.gap, cardGap);
-  assert.equal(header.props.style.paddingBottom, cardGap);
-  assert.equal(view.find(feed, "Text")[0].props.children, "Community & stories");
+  assert.deepEqual(view.find(feed, "Text").map(node => node.props.children), ["Highlighted for you", "Recent updates"]);
   const single = await renderAdvisories({ ...base, items: items.slice(0, 1) });
-  assert.equal(single.find(single.list.props.ListHeaderComponent, "Text").length, 0);
+  assert.deepEqual(single.find(single.list.props.ListHeaderComponent, "Text").map(node => node.props.children), ["Highlighted for you"]);
 });
 
 test("pagination failure stays at the footer and retries pagination without a pull-to-refresh spinner", async () => {
@@ -161,6 +168,7 @@ async function reportRecovery({ session = { user: { id: "user" }, session: { id:
     "@/context/visual-preview-context": { useVisualPreview: () => ({ fixtures: false }) },
     "@/hooks/use-auth-session": { useAuthSession: () => ({ session, isLoading: false }) },
     "@/hooks/use-app-colors": { useAppColors: () => [] },
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (key) => translate("en", key) }) },
     "@/hooks/use-scoped-read": { useScopedRead: scope => ({ data, busy: false, error: null, reload: async force => { assert.ok(scope, "Retry cannot request an inaccessible report"); calls.push(["reload", force]); } }) },
     "@/services/report-sync-events": { requestReportRevalidation: id => calls.push(["invalidate",id]) },
     "@/services/reports": { clearReportListCache: async id => calls.push(["clear",id]) }, "@/services/notifications": { markNotificationsRead: markRead }, "@/utils/manila-time": {},
@@ -209,20 +217,23 @@ async function notificationRecovery(preview, type = "Badge") {
   const access = { key: "fixture", fixtures: true, account: { accounts: [], authorizedServiceAccountIds: [] } };
   const feed = { rows: [{ id: "one" }], unreadCount: 5, data: { nextCursor: null }, busy: false, mutation: {}, reload: async () => {} };
   const BottomSheet = Object.assign("BottomSheet", { Content: "Content", Header: "Header", Body: "Body", Footer: "Footer" });
+  const Tabs = Object.assign("Tabs", { List: "Tabs.List", Trigger: "Tabs.Trigger" });
   const InputGroup = Object.assign("InputGroup", { Prefix: "Prefix", Suffix: "Suffix", Input: "Input" });
   const modules = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react": { useState: value => [slot++ === 6 ? preview : value, () => {}], useRef: () => ({ current: null }) },
-    "react-native": { SectionList: "SectionList", View: "View" },
+    "react-native": { Pressable: "Pressable", SectionList: "SectionList", View: "View", useWindowDimensions: () => ({ width: 393, height: 852, fontScale: 1 }) },
+    "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     "expo-router": { useRouter: () => ({ push: () => {} }) },
     "lucide-react-native": {},
     "@/components/panelui/badge": { Badge: "Badge" }, "@/components/panelui/bottom-sheet": { BottomSheet },
     "@/components/panelui/radio-group": { RadioGroup: Object.assign("RadioGroup", { Item: "RadioItem" }) },
-    "@/components/panelui/button": { Button: "Button" }, "@/components/panelui/input-group": { InputGroup },
+    "@/components/panelui/button": { Button: "Button" }, "@/components/panelui/separator": { Separator: "Separator" }, "@/components/panelui/tabs": { Tabs }, "@/components/search-field": { SearchField: "SearchField" },
     "@/components/data-state": { DataState: "DataState", DataNotice: "DataNotice" },
     "@/components/panelui/text": { Text: "Text" },
     "@/features/reports/components/report-page": { ReportPage: "ReportPage" },
     "@/hooks/use-app-colors": { useAppColors: () => [] },
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (key) => translate("en", key) }) },
     "./fixtures": { notificationFixtureNow: new Date() },
     "./presentation": { groupNotifications: () => [], matchesNotification: () => true, notificationCategories: [] },
     "./notification-ui": { NotificationGate: "NotificationGate", NotificationNotice: "NotificationNotice" },
@@ -234,7 +245,7 @@ async function notificationRecovery(preview, type = "Badge") {
   new Function("require", "exports", ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText)(id => { assert.ok(id in modules, "Unmocked " + id); return modules[id]; }, exports);
   const child = exports.default().props.children;
   const tree = child.type(child.props);
-  const find = node => Array.isArray(node) ? node.flatMap(find) : node && typeof node === "object" ? [...(node.type === type ? [node] : []), ...find(node.props?.children)] : [];
+  const find = node => Array.isArray(node) ? node.flatMap(find) : node && typeof node === "object" ? [...((node.type === type || (typeof node.type === "object" && String(node.type) === type)) ? [node] : []), ...find(node.props?.children)] : [];
   return find(tree);
 }
 
@@ -247,9 +258,11 @@ test("unread count badges are hidden until inbox data is available", async () =>
 });
 
 test("notification tabs announce one selection and keep their text color unchanged", async () => {
-  const tabs = (await notificationRecovery("loaded", "Button")).filter(node => node.props.role === "tab");
-  assert.deepEqual(tabs.map(node => node.props["aria-selected"]), [true, false]);
-  for (const tab of tabs) assert.equal(tab.props.children.props.children[0].props.className, "text-foreground");
+  const tabs = await notificationRecovery("loaded", "Tabs");
+  assert.equal(tabs[0].props.variant, "pill");
+  assert.equal(tabs[0].props.value, "all");
+  const triggers = await notificationRecovery("loaded", "Tabs.Trigger");
+  assert.deepEqual(triggers.map(node => node.props.value), ["all", "unread"]);
 });
 
 test("successful unread receipt clears the canonical cache even after immediate Back", async () => {

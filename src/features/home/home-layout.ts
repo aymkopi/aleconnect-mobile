@@ -46,9 +46,13 @@ export function getHomeLayout({
   );
   const gridBudget = available - fixed - gap * gapCount;
   const rows = 2;
-  const tileHeight = Math.max(
-    minimumTile,
-    Math.floor((gridBudget - rowGap) / rows),
+  const maxTileHeight = Math.max(minimumTile, Math.ceil(92 * scale));
+  const tileHeight = Math.min(
+    maxTileHeight,
+    Math.max(
+      minimumTile,
+      Math.floor((gridBudget - rowGap) / rows),
+    ),
   );
   const scrollRequired =
     tileHeight * rows + (rows - 1) * rowGap > gridBudget + 0.5;

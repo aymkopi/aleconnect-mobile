@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../src/i18n/messages.ts";
 
 async function moduleAt(path, mocks) {
   const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
@@ -68,6 +69,7 @@ test("route recovery retries without deleting saved work and unknown routes retu
     "lucide-react-native":{ArrowLeft:"ArrowLeft",CircleAlert:"CircleAlert",MapPinOff:"MapPinOff"},
     "@/components/panelui/button":{Button:"Button"},"@/components/panelui/text":{Text:"Text"},
     "@/components/panelui/panel-ui-provider":{PanelUIProvider:"PanelUIProvider"},"@/components/data-state":{DataState:"DataState"},
+    "@/i18n/locale-context":{useLocale:()=>({locale:"en",setLocale:async()=>{},t:key=>translate("en",key)})},
     "@/components/app-status-bar":{AppStatusBar:"AppStatusBar"},"@/hooks/use-app-colors":{useAppColors:()=>["#fff"]},
   });
   const tree=RecoveryScreen({});

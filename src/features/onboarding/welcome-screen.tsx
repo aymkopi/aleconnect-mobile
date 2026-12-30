@@ -13,12 +13,14 @@ import { Text } from "@/components/panelui/text";
 import { signedInDestination, signInIntent } from "@/features/auth/auth-state";
 import { useAppColors } from "@/hooks/use-app-colors";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { useLocale } from "@/i18n/locale-context";
 import { welcomeSeenKey, welcomeSlides } from "./welcome-state";
 import { pendingWelcomeKey } from "./guidance-state";
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const { session, isLoading } = useAuthSession();
+  const { t } = useLocale();
   const { theme } = useUniwind();
   const [primary, border] = useAppColors(["primary", "border"]);
   const insets = useSafeAreaInsets();
@@ -73,11 +75,11 @@ export default function WelcomeScreen() {
       <View style={styles.column}>
         <View style={styles.header}>
           <View style={styles.headerSlot}>
-            {index > 0 && <Button disabled={!!exiting} variant="ghost" labelClassName="text-primary text-[16px] leading-[22px]" style={styles.headerAction} onPress={() => setIndex((current) => Math.max(0, current - 1))}>Back</Button>}
+            {index > 0 && <Button disabled={!!exiting} variant="ghost" labelClassName="text-primary text-[16px] leading-[22px]" style={styles.headerAction} onPress={() => setIndex((current) => Math.max(0, current - 1))}>{t("common.back")}</Button>}
           </View>
           <Text numberOfLines={1} adjustsFontSizeToFit style={styles.brand}>ALEConnect</Text>
           <View style={styles.headerSlot}>
-            {index < 2 && <Button disabled={!!exiting} variant="ghost" labelClassName="text-primary text-[16px] leading-[22px]" style={styles.headerAction} onPress={() => setIndex(2)}>Skip</Button>}
+            {index < 2 && <Button disabled={!!exiting} variant="ghost" labelClassName="text-primary text-[16px] leading-[22px]" style={styles.headerAction} onPress={() => setIndex(2)}>{t("common.skip")}</Button>}
           </View>
         </View>
 
@@ -105,8 +107,8 @@ export default function WelcomeScreen() {
             {welcomeSlides.map((slide, page) => <View key={slide.title} style={{ height: 8, width: page === index ? 24 : 8, borderRadius: 4, backgroundColor: page === index ? primary : border }} />)}
           </View>
           <View style={styles.actions}>
-            <Button fullWidth disabled={!!exiting} loading={index === 2 && exiting === "account"} style={styles.button} labelClassName="text-[16px] leading-[22px]" onPress={() => index < 2 ? setIndex((current) => Math.min(2, current + 1)) : void finish()}>{index < 2 ? "Next" : "Sign in"}</Button>
-            <Button fullWidth disabled={!!exiting} loading={exiting === (index < 2 ? "account" : "guest")} variant={index < 2 ? "ghost" : "social"} style={styles.button} labelClassName="text-primary text-[16px] leading-[22px]" onPress={() => void finish(index === 2)}>{index < 2 ? "Sign in" : "Explore as a guest"}</Button>
+            <Button fullWidth disabled={!!exiting} loading={index === 2 && exiting === "account"} style={styles.button} labelClassName="text-[16px] leading-[22px]" onPress={() => index < 2 ? setIndex((current) => Math.min(2, current + 1)) : void finish()}>{index < 2 ? t("common.next") : t("auth.welcomeSignIn")}</Button>
+            <Button fullWidth disabled={!!exiting} loading={exiting === (index < 2 ? "account" : "guest")} variant={index < 2 ? "ghost" : "social"} style={styles.button} labelClassName="text-primary text-[16px] leading-[22px]" onPress={() => void finish(index === 2)}>{index < 2 ? t("auth.welcomeSignIn") : t("auth.exploreGuest")}</Button>
           </View>
         </Carousel>
       </View>

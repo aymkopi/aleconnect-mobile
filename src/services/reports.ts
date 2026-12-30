@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { assertServiceRequestReceipt, normalizeServiceRequestKinds, type ServiceRequestInput } from "@/features/services/service-request-contract";
 
 import {
+  filterConsumerReportMeta,
   normalizeReportListItem,
   parseReportDetailResponse,
   preserveKnownConsumerReportStatuses,
@@ -146,7 +147,7 @@ async function readComplaintMetaCache(
     complaintMetaMemoryCache &&
     Date.now() - complaintMetaMemoryCache.fetchedAt <= complaintMetaCacheTtlMs
   ) {
-    const value = complaintMetaMemoryCache.value;
+    const value = filterConsumerReportMeta(complaintMetaMemoryCache.value);
     return { ...value, serviceRequestKinds: normalizeServiceRequestKinds(value.serviceRequestKinds, value.types) };
   }
 
@@ -165,7 +166,8 @@ async function readComplaintMetaCache(
     }
 
     complaintMetaMemoryCache = parsed;
-    return { ...parsed.value, serviceRequestKinds: normalizeServiceRequestKinds(parsed.value.serviceRequestKinds, parsed.value.types) };
+    const filtered = filterConsumerReportMeta(parsed.value);
+    return { ...filtered, serviceRequestKinds: normalizeServiceRequestKinds(filtered.serviceRequestKinds, filtered.types) };
   } catch {
     return null;
   }
@@ -239,6 +241,14 @@ export async function clearComplaintMetaCache(): Promise<void> {
   await AsyncStorage.removeItem(complaintMetaCacheKey);
 }
 
+export function clearAllComplaintMemoryCaches(): void {
+  complaintReportsCacheGeneration += 1;
+  complaintReportsMemoryCache = null;
+  complaintMetaMemoryCache = null;
+  complaintReportRevalidationUsers.clear();
+  complaintReportRequests.clear();
+}
+
 export async function clearComplaintCache(userId?: string): Promise<void> {
   complaintReportsCacheGeneration += 1;
   complaintReportsMemoryCache = null;
@@ -290,7 +300,7 @@ export async function fetchComplaintMeta(options?: {
     { phase: "metadata", timeoutMs: 15_000 },
   )
     .then(async (meta) => {
-      meta = { ...meta, serviceRequestKinds: normalizeServiceRequestKinds(meta.serviceRequestKinds, meta.types) };
+      meta = filterConsumerReportMeta({ ...meta, serviceRequestKinds: normalizeServiceRequestKinds(meta.serviceRequestKinds, meta.types) });
       await writeComplaintMetaCache(meta);
       return meta;
     })

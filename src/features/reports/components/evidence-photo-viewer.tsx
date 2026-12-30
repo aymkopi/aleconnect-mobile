@@ -197,7 +197,7 @@ function EvidencePhotoContent({
                   : "Report evidence"}
           </Text>
           {unavailable || failed ? (
-            <View className="rounded-xl bg-card p-3 gap-1">
+            <View className="rounded-lg bg-card p-3 gap-1">
               <Text size="sm" weight="semibold">
                 {isUpdate
                   ? "The update is still available"
@@ -222,7 +222,7 @@ function EvidencePhotoContent({
             <>
               <GestureDetector gesture={Gesture.Simultaneous(pinch, pan, fit)}>
                 <View
-                  className="rounded-xl overflow-hidden bg-muted"
+                  className="rounded-lg overflow-hidden bg-muted"
                   style={{ height: 310 }}
                 >
                   <Animated.View
@@ -273,7 +273,7 @@ function EvidencePhotoContent({
                   Fit
                 </Button>
               </View>
-              <View className="rounded-xl bg-card p-3 gap-1">
+              <View className="rounded-lg bg-card p-3 gap-1">
                 <Text weight="semibold" size="sm">
                   Photo {selected + 1} of {photos.length}
                 </Text>

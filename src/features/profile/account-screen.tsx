@@ -1,12 +1,13 @@
 import type { ScrollViewRef } from '@/components/panelui/refs';
 import { ContentSkeleton } from "@/components/content-skeleton";
-import { LanguageSelector } from "./language-selector";
+import { useLocale } from "@/i18n/locale-context";
+import { APP_LOCALE_LABELS, type AppLocale } from "@/i18n/messages";
 import { DataNotice } from "@/components/data-state";
 import { appScrollableBottomPadding } from "@/components/floating-app-bar";
 import { MainPageHeader } from "@/components/main-page-header";
 import { BottomSheet } from "@/components/panelui/bottom-sheet";
 import { Button } from "@/components/panelui/button";
-import { Dialog } from "@/components/panelui/dialog";
+import { Dialog } from "@/components/panelui/dialog"; import { RadioGroup } from "@/components/panelui/radio-group";
 import { Text } from "@/components/panelui/text";
 import { ThemeSelector } from "@/components/panelui/theme-selector";
 import { toast } from "@/components/panelui/toast";
@@ -22,8 +23,8 @@ import { useMainPageScroll } from "@/hooks/use-main-page-scroll";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Bell,
-  ChevronLeft,
   ChevronRight,
+  Globe,
   Info,
   KeyRound,
   LifeBuoy,
@@ -95,6 +96,7 @@ export default function AccountScreen() {
     } = useConsumerProfile(),
     { fixtures, setFixtures } = useVisualPreview();
   const { guest, openFeature } = useGuestAccess();
+  const { locale, setLocale, t } = useLocale();
   const params = useLocalSearchParams<{ appearance?: string }>();
   const { theme, hasAdaptiveThemes } = useUniwind(),
     appearance = hasAdaptiveThemes ? "system" : theme;
@@ -123,6 +125,7 @@ export default function AccountScreen() {
     }
   }
   const [sheet, setSheet] = useState(false),
+    [languageSheet, setLanguageSheet] = useState(false),
     [primary, primaryForeground] = useAppColors(["primary", "primary-foreground"]);
   const name = guest
     ? "Guest"
@@ -145,25 +148,29 @@ export default function AccountScreen() {
   }, [guest, params.appearance, router]);
   const groups = [
     {
-      title: "Account & security",
+      key: "service-accounts" as const,
+      title: t("account.sectionSecurity"),
       rows: [
-        ["ALECO accounts", Link],
-        ["Change password", KeyRound],
+        ["ALECO accounts", t("account.alecoAccounts"), Link],
+        ["Change password", t("account.changePassword"), KeyRound],
       ],
     },
     {
-      title: "Preferences",
+      key: "settings" as const,
+      title: t("account.sectionPreferences"),
       rows: [
-        ["Alerts & notifications", Bell],
-        ["Appearance", Moon],
+        ["Alerts & notifications", t("account.alerts"), Bell],
+        ["Appearance", t("account.appearance"), Moon],
+        ["Language", t("common.language"), Globe],
       ],
     },
     {
-      title: "About & support",
+      key: "help" as const,
+      title: t("account.sectionAbout"),
       rows: [
-        ["Help & support", LifeBuoy],
-        ["Privacy & terms", ShieldCheck],
-        ["About ALEConnect", Info],
+        ["Help & support", t("account.help"), LifeBuoy],
+        ["Privacy & terms", t("account.privacyTerms"), ShieldCheck],
+        ["About ALEConnect", t("account.about"), Info],
       ],
     },
   ] as const;
@@ -175,6 +182,7 @@ export default function AccountScreen() {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
+          flexGrow: 1,
           paddingHorizontal: 16,
           paddingTop: 8,
           paddingBottom: appScrollableBottomPadding(insets.bottom),
@@ -182,7 +190,7 @@ export default function AccountScreen() {
         }}
       >
         <PreviewLabel />
-        <MainPageHeader title="Account" />
+        <MainPageHeader title={t("tabs.account")} />
         <GuideStep chapter="account" target="profile" onActivate={() => scrollRef.current?.scrollTo({ y: 0, animated: false })}>
         {!guest && !fixtures && profileLoading && !profile ? (
           <ContentSkeleton
@@ -198,7 +206,7 @@ export default function AccountScreen() {
               guest ? "Sign in to view your profile details" : undefined
             }
             onPress={() => openFeature("/profile/details")}
-            className="flex-row items-center gap-3 p-4 rounded-xl bg-card"
+            className="flex-row items-center gap-3 p-4 rounded-lg bg-card"
           >
             {!guest && !fixtures && profile?.avatarUrl ? (
               <Image
@@ -219,10 +227,11 @@ export default function AccountScreen() {
                   }}
                 >
                   {name
-                    .split(" ")
+                    .split(/\s+/)
+                    .filter(Boolean)
                     .slice(0, 2)
                     .map((p) => p[0])
-                    .join("")}
+                    .join("") || "?"}
                 </Text>
               </View>
             )}
@@ -260,97 +269,88 @@ export default function AccountScreen() {
           />
         ) : null}
         {groups.map((group) => (
-          <GuideStep key={group.title} chapter="account" target={group.title === "Preferences" ? "settings" : group.title === "About & support" ? "help" : "service-accounts"} className="gap-2" onLayout={(event) => { if (group.title === "Preferences") settingsOffset.current = event.nativeEvent.layout.y; }} onActivate={() => group.title === "About & support" ? scrollRef.current?.scrollToEnd({ animated: false }) : scrollRef.current?.scrollTo({ y: settingsOffset.current, animated: false })}>
+          <GuideStep key={group.key} chapter="account" target={group.key} className="gap-2" onLayout={(event) => { if (group.key === "settings") settingsOffset.current = event.nativeEvent.layout.y; }} onActivate={() => group.key === "help" ? scrollRef.current?.scrollToEnd({ animated: false }) : scrollRef.current?.scrollTo({ y: settingsOffset.current, animated: false })}>
             <Text muted size="xs" weight="medium">
               {group.title}
             </Text>
-            <View className="rounded-xl bg-card overflow-hidden">
-              {group.rows.map(([label, Icon]) => (
+            <View className="rounded-lg bg-card overflow-hidden">
+              {group.rows.map(([routeKey, label, Icon]) => (
                 <Setting
-                  key={label}
+                  key={routeKey}
                   label={label}
                   Icon={Icon}
                   value={
-                    guest && group.title !== "About & support"
-                      ? "Sign in"
-                      : label === "Appearance"
-                        ? appearance === "system"
-                          ? "System"
-                          : appearance === "dark"
-                            ? "Dark"
-                            : "Light"
-                        : label === "ALECO accounts"
-                          ? !fixtures && accountsLoading && !accountContext
-                            ? "Loading…"
-                            : count + " linked"
-                          : undefined
+                    routeKey === "Language"
+                      ? APP_LOCALE_LABELS[locale]
+                      : guest && group.key !== "help"
+                        ? t("account.signIn")
+                        : routeKey === "Appearance"
+                          ? appearance === "system"
+                            ? t("profile.themeSystem")
+                            : appearance === "dark"
+                              ? t("profile.themeDark")
+                              : t("profile.themeLight")
+                          : routeKey === "ALECO accounts"
+                            ? !fixtures && accountsLoading && !accountContext
+                              ? "Loading…"
+                              : `${count} ${t("account.linkedCount")}`
+                            : undefined
                   }
                   onPress={() =>
-                    label === "Appearance"
-                      ? guest
-                        ? openFeature("/profile?appearance=1")
-                        : setSheet(true)
-                      : openFeature(profileChildRoutes[label])
+                    routeKey === "Language"
+                      ? setLanguageSheet(true)
+                      : routeKey === "Appearance"
+                        ? guest
+                          ? openFeature("/profile?appearance=1")
+                          : setSheet(true)
+                        : openFeature(profileChildRoutes[routeKey])
                   }
                 />
               ))}
             </View>
           </GuideStep>
         ))}
-        <LanguageSelector />
-        {!session && !fixtures ? (
-          <Button
-            variant="outline"
-            onPress={() =>
-              router.push({
-                pathname: "/sign-in",
-                params: { returnTo: "/profile" },
-              })
-            }
-          >
-            Sign in
-          </Button>
-        ) : null}
-        {session && !fixtures ? (
-          <Button variant="secondary" onPress={() => setLogoutOpen(true)}>
-            Sign out
-          </Button>
-        ) : null}
-        {fixtures ? (
-          <Button
-            variant="outline"
-            onPress={() => {
-              setFixtures(false);
-              router.replace("/home");
-            }}
-          >
-            Exit visual fixtures
-          </Button>
-        ) : null}
+        <View className="mt-auto pt-3">
+          {!session && !fixtures ? (
+            <Button
+              variant="outline"
+              onPress={() =>
+                router.push({
+                  pathname: "/sign-in",
+                  params: { returnTo: "/profile" },
+                })
+              }
+            >
+              {t("account.signIn")}
+            </Button>
+          ) : null}
+          {session && !fixtures ? (
+            <Button variant="secondary" onPress={() => setLogoutOpen(true)}>
+              {t("account.signOut")}
+            </Button>
+          ) : null}
+          {fixtures ? (
+            <Button
+              variant="outline"
+              onPress={() => {
+                setFixtures(false);
+                router.replace("/home");
+              }}
+            >
+              Exit visual fixtures
+            </Button>
+          ) : null}
+        </View>
       </ScrollView>
 
       <BottomSheet open={!guest && sheet} onOpenChange={setSheet}>
         <BottomSheet.Content>
           <BottomSheet.Header>
-            <View className="flex-row items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                style={{ width: 48, height: 48 }}
-                accessibilityLabel="Back to Account"
-                onPress={() => setSheet(false)}
-              >
-                <ChevronLeft size={20} color={primary} />
-              </Button>
-              <Text weight="semibold" size="lg" accessibilityRole="header">
-                Color theme
-              </Text>
-            </View>
+            <Text weight="semibold" size="lg" accessibilityRole="header">
+              {t("profile.colorTheme")}
+            </Text>
           </BottomSheet.Header>
           <BottomSheet.Body>
-            <Text size="sm" className="font-medium">
-              Choose your color theme
-            </Text>
             <View className="w-full gap-3 items-center">
               <ThemeSelector
                 value={appearance}
@@ -360,11 +360,42 @@ export default function AccountScreen() {
                   Uniwind.setTheme(value as "system" | "light" | "dark");
                   setSheet(false);
                 }}
-              />
+              >
+                <ThemeSelector.Option value="system" label={t("profile.themeSystem")} />
+                <ThemeSelector.Option value="light" label={t("profile.themeLight")} />
+                <ThemeSelector.Option value="dark" label={t("profile.themeDark")} />
+              </ThemeSelector>
             </View>
             <Text muted size="xs">
               System follows your device light or dark appearance.
             </Text>
+          </BottomSheet.Body>
+        </BottomSheet.Content>
+      </BottomSheet>
+      <BottomSheet open={languageSheet} onOpenChange={setLanguageSheet}>
+        <BottomSheet.Content>
+          <BottomSheet.Header>
+            <Text weight="semibold" size="lg" accessibilityRole="header">
+              {t("common.language")}
+            </Text>
+          </BottomSheet.Header>
+          <BottomSheet.Body>
+            <RadioGroup
+              value={locale}
+              accessibilityLabel={t("common.language")}
+              onValueChange={(value) => {
+                void setLocale(value as AppLocale);
+                setLanguageSheet(false);
+              }}
+            >
+              {(["en", "fil", "bcl"] as readonly AppLocale[]).map((code) => (
+                <RadioGroup.Item
+                  key={code}
+                  value={code}
+                  label={APP_LOCALE_LABELS[code]}
+                />
+              ))}
+            </RadioGroup>
           </BottomSheet.Body>
         </BottomSheet.Content>
       </BottomSheet>
@@ -380,10 +411,10 @@ export default function AccountScreen() {
               disabled={signingOut}
               onPress={() => setLogoutOpen(false)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button loading={signingOut} onPress={() => void logout()}>
-              Sign out
+              {t("account.signOut")}
             </Button>
           </Dialog.Footer>
         </Dialog.Content>

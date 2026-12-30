@@ -502,8 +502,31 @@ const complaintCategoryTitles: Record<string, string> = {
   "Complaints on KWHR Meter": "Electric Meter",
   "Distribution Pole Complaint and Others": "Poles and Lines",
   "Clearing of Distribution Line": "Line Clearing",
-  "Other Verified Complaints": "Official Referrals",
 };
+
+const excludedConsumerCategoryNames = new Set([
+  "other verified complaints",
+  "verified complaints",
+  "official referrals",
+]);
+
+export function isExcludedConsumerCategory(title: string | null | undefined): boolean {
+  return Boolean(title && excludedConsumerCategoryNames.has(title.trim().toLocaleLowerCase()));
+}
+
+export function filterConsumerReportMeta(meta: ComplaintMeta): ComplaintMeta {
+  const excludedIds = new Set(
+    meta.categories
+      .filter((category) => isExcludedConsumerCategory(category.title))
+      .map((category) => category.id),
+  );
+  if (!excludedIds.size) return meta;
+  return {
+    ...meta,
+    categories: meta.categories.filter((category) => !excludedIds.has(category.id)),
+    types: meta.types.filter((type) => !excludedIds.has(type.categoryId)),
+  };
+}
 
 export function formatComplaintCategoryTitle(title: string) {
   return complaintCategoryTitles[title] ?? title;

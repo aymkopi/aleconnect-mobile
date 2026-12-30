@@ -108,9 +108,11 @@ test("recent fixture order uses updated dates, stable IDs and legacy fallback", 
 });
 
 test("both sort pickers expose Recently updated and guest sign-in resumes Reports", async () => {
+  const sheet = await readFile(new URL("../src/features/reports/report-filters-sheet.tsx", import.meta.url), "utf8");
+  assert.match(sheet, /updated: "Recently updated"/);
   for (const [name, returnTo] of [["main-screen", "/reports"], ["all-reports-screen", "/reports/list"]]) {
     const source = await readFile(new URL(`../src/features/reports/${name}.tsx`, import.meta.url), "utf8");
-    assert.match(source, /updated: "Recently updated"/);
+    assert.match(source, /<ReportFiltersSheet\b/);
     assert.ok(source.includes(`returnTo: "${returnTo}"`));
   }
   const source = await readFile(new URL("../src/features/reports/all-reports-screen.tsx", import.meta.url), "utf8");

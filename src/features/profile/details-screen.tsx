@@ -6,10 +6,12 @@ import {
   useFocusEffect,
   useNavigation,
 } from "expo-router";
-import { Camera, Mail, MapPin, Phone, X } from "lucide-react-native";
+import { Camera, Gauge, Mail, MapPin, Phone, X, Zap } from "lucide-react-native";
 import { Avatar } from "@/components/panelui/avatar";
 import { FileUpload, type FileUploadFile } from "@/components/panelui/file-upload";
+import { Badge } from "@/components/panelui/badge";
 import { Button } from "@/components/panelui/button";
+import { Separator } from "@/components/panelui/separator";
 import { Dialog } from "@/components/panelui/dialog";
 import { Field } from "@/components/panelui/field";
 import { Select } from "@/components/panelui/select";
@@ -21,6 +23,7 @@ import { useScopedRead } from "@/hooks/use-scoped-read";
 import { useConsumerAccount } from "@/hooks/use-consumer-account";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { setDefaultLinkedAccount } from "@/services/linked-accounts";
 import { ApiRequestError } from "@/services/api";
 import { AccountPasswordVerificationFields, useAccountPasswordVerification } from "./account-password-verification";
@@ -80,6 +83,7 @@ function Details({
   initialEdit?: boolean;
 }) {
   const { refreshConsumerAccount } = useConsumerAccount();
+  const { t } = useLocale();
   const [primary, cameraForeground, foreground] = useAppColors(["primary", "primary-foreground", "foreground"]);
   const { session } = useAuthSession();
   const [defaultDialog, setDefaultDialog] = useState(false), [defaultSaved, setDefaultSaved] = useState(false);
@@ -433,42 +437,153 @@ function Details({
             {photoBlocked ? <Button variant="outline" onPress={() => void Linking.openSettings().catch(() => setError("Allow photo access in device settings."))}>Open device settings</Button> : null}
             {verifying ? <AccountPasswordVerificationFields verification={verification}
               description="Confirm your password before editing your profile." /> : view === "info" ? (
-              <>
-                <View className="flex-row items-center gap-3">
-                  <Button size="icon" variant="secondary" style={{ width: 48, height: 48, borderRadius: 24 }}
-                    disabled={busy} accessibilityLabel="Change profile photo"
-                    onPress={startEdit}>
-                    {savedAvatar || profile.avatarUrl ? <Avatar size="sm" source={{ uri: savedAvatar ?? profile.avatarUrl! }} accessibilityLabel="Profile photo" /> : <Camera size={20} color={primary} />}
-                  </Button>
-                  <View className="flex-1 gap-1">
-                    <Text weight="semibold" style={{ fontSize: 22, lineHeight: 28 }}>{profile.fullName}</Text>
-                    <Text size="sm" muted>{identifier}</Text>
+              <View className="gap-5">
+                <View className="flex-row items-center gap-4 px-0.5">
+                  <View className="relative">
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      style={{ width: 68, height: 68, borderRadius: 34, padding: 0, overflow: "hidden" }}
+                      disabled={busy}
+                      accessibilityLabel="Change profile photo"
+                      onPress={startEdit}
+                    >
+                      {savedAvatar || profile.avatarUrl ? (
+                        <Avatar
+                          size="lg"
+                          style={{ width: 68, height: 68 }}
+                          source={{ uri: savedAvatar ?? profile.avatarUrl! }}
+                          accessibilityLabel={t("profile.photoTitle")}
+                        />
+                      ) : (
+                        <Camera size={24} color={primary} />
+                      )}
+                    </Button>
+                    <View
+                      pointerEvents="none"
+                      className="rounded-full bg-background p-0.5"
+                      style={{ position: "absolute", right: -2, bottom: -2 }}
+                    >
+                      <View className="h-6 w-6 items-center justify-center rounded-full bg-primary">
+                        <Camera size={14} color={cameraForeground} />
+                      </View>
+                    </View>
+                  </View>
+                  <View className="flex-1 gap-1 min-w-0">
+                    <View className="flex-row flex-wrap items-center gap-2">
+                      <Text size="xl" weight="bold" className="leading-7">
+                        {profile.fullName}
+                      </Text>
+                      {defaultSaved || identity.account.defaultServiceAccountId === id ? (
+                        <Badge
+                          variant="info"
+                          className="rounded-full px-2.5 py-0.5"
+                          labelClassName="text-xs font-medium leading-4"
+                        >
+                          Default
+                        </Badge>
+                      ) : null}
+                    </View>
+                    <Text size="sm" muted>
+                      {identifier}
+                    </Text>
                   </View>
                 </View>
-                {!defaultSaved && identity.account.defaultServiceAccountId !== id ? <Button variant="outline"
-                  disabled={busy || identity.account.sessionMode !== "identity"} onPress={() => setDefaultDialog(true)}>Set as default</Button> : null}
-                <View className="gap-5 rounded-xl bg-card p-4">
-                  <DetailRow label="Contact number" value={profile.contactNum ?? "No contact number"} />
-                  <DetailRow
-                    label="Service account email"
-                    value={serviceEmail || "No email on file"}
-                  />
-                  <DetailRow
-                    label="Home location"
-                    value={profile.fullAddress ?? "No location on file"}
-                  />
+
+                {!defaultSaved && identity.account.defaultServiceAccountId !== id ? (
+                  <Button
+                    variant="outline"
+                    disabled={busy || identity.account.sessionMode !== "identity"}
+                    onPress={() => setDefaultDialog(true)}
+                  >
+                    Set as default
+                  </Button>
+                ) : null}
+
+                <View className="gap-2">
+                  <Text size="xs" weight="medium" muted className="px-0.5" accessibilityRole="header">
+                    Contact & location
+                  </Text>
+                  <View className="overflow-hidden rounded-lg bg-card">
+                    <View className="flex-row items-center gap-3 px-4 py-3.5">
+                      <View className="h-9 w-9 items-center justify-center rounded-full bg-accent">
+                        <Phone size={18} color={primary} />
+                      </View>
+                      <View className="flex-1 gap-0.5 min-w-0">
+                        <DetailRow label="Contact number" value={profile.contactNum ?? "No contact number"} />
+                      </View>
+                    </View>
+                    <View className="px-4">
+                      <Separator />
+                    </View>
+                    <View className="flex-row items-center gap-3 px-4 py-3.5">
+                      <View className="h-9 w-9 items-center justify-center rounded-full bg-info-soft">
+                        <Mail size={18} color={primary} />
+                      </View>
+                      <View className="flex-1 gap-0.5 min-w-0">
+                        <DetailRow
+                          label="Service account email"
+                          value={serviceEmail || "No email on file"}
+                        />
+                      </View>
+                    </View>
+                    <View className="px-4">
+                      <Separator />
+                    </View>
+                    <View className="flex-row items-center gap-3 px-4 py-3.5">
+                      <View className="h-9 w-9 items-center justify-center rounded-full bg-accent">
+                        <MapPin size={18} color={primary} />
+                      </View>
+                      <View className="flex-1 gap-0.5 min-w-0">
+                        <DetailRow
+                          label="Home location"
+                          value={profile.fullAddress ?? "No location on file"}
+                        />
+                      </View>
+                    </View>
+                  </View>
                 </View>
-                <View className="gap-2 rounded-xl bg-card p-4">
-                  <Text size="sm" weight="semibold">
+
+                <View className="gap-2">
+                  <Text size="xs" weight="medium" muted className="px-0.5" accessibilityRole="header">
                     Service details
                   </Text>
-                  <DetailRow label="Service class" value={formatAccountClass(profile.serviceType) ?? "Unavailable"} />
-                  <DetailRow label="Meter" value={"••" + (profile.meterSerialNum?.slice(-4) ?? "—")} />
-                  <Text size="xs" muted>
+                  <View className="overflow-hidden rounded-lg bg-card">
+                    <View className="flex-row items-center gap-3 px-4 py-3.5">
+                      <View className="h-9 w-9 items-center justify-center rounded-full bg-muted">
+                        <Zap size={18} color={primary} />
+                      </View>
+                      <View className="flex-1 gap-0.5 min-w-0">
+                        <DetailRow
+                          label="Service class"
+                          value={formatAccountClass(profile.serviceType) ?? "Unavailable"}
+                        />
+                      </View>
+                    </View>
+                    <View className="px-4">
+                      <Separator />
+                    </View>
+                    <View className="flex-row items-center gap-3 px-4 py-3.5">
+                      <View className="h-9 w-9 items-center justify-center rounded-full bg-muted">
+                        <Gauge size={18} color={primary} />
+                      </View>
+                      <View className="flex-1 gap-0.5 min-w-0">
+                        <DetailRow
+                          label="Meter number"
+                          value={
+                            profile.meterSerialNum
+                              ? "••" + profile.meterSerialNum.slice(-4)
+                              : "Not available"
+                          }
+                        />
+                      </View>
+                    </View>
+                  </View>
+                  <Text size="xs" muted className="px-0.5 leading-4">
                     Your name and service details are managed by ALECO.
                   </Text>
                 </View>
-              </>
+              </View>
             ) : view === "edit" ? (
               <>
                 <ProfileHeading
@@ -476,11 +591,11 @@ function Details({
                   description={identifier}
                 />
                 <Field className="gap-1">
-                  <Field.Label>Profile photo</Field.Label>
-                  <View className="flex-row items-center gap-3 rounded-xl bg-card p-3">
+                  <Field.Label>{t("profile.photoTitle")}</Field.Label>
+                  <View className="flex-row items-center gap-3 rounded-lg bg-card p-3">
                     <Avatar size="xl" source={uri || savedAvatar || profile.avatarUrl ? { uri: uri || savedAvatar || profile.avatarUrl! } : undefined}
                       fallback={profile.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("")}
-                      accessibilityLabel={uri ? "Selected profile photo" : "Profile photo"}>
+                      accessibilityLabel={uri ? "Selected profile photo" : t("profile.photoTitle")}>
                       <Avatar.Badge style={{ top: "auto", bottom: -4 }}>
                         <FileUpload.Trigger><Button size="icon" className="h-9 w-9 rounded-full" hitSlop={6} disabled={busy} accessibilityLabel="Change profile photo">
                           <Camera size={18} color={cameraForeground} />
@@ -522,7 +637,7 @@ function Details({
                 />
                 <Field className="gap-1">
                   <Field.Label>Home location</Field.Label>
-                  <View className="gap-2 rounded-xl bg-card p-3">
+                  <View className="gap-2 rounded-lg bg-card p-3">
                     <Text size="sm">
                       {address
                         ? addressText(address)
@@ -546,7 +661,7 @@ function Details({
                     value={locationDraft.municipalityCode}
                     searchable
                     title="Municipality"
-                    triggerClassName="min-h-12 rounded-xl bg-card"
+                    triggerClassName="min-h-12 rounded-lg bg-card"
                     onValueChange={(code) =>
                       setLocationDraft((d) => ({
                         ...d,
@@ -569,7 +684,7 @@ function Details({
                     searchable
                     title="Barangay"
                     disabled={!locationDraft.municipalityCode}
-                    triggerClassName="min-h-12 rounded-xl bg-card"
+                    triggerClassName="min-h-12 rounded-lg bg-card"
                     onValueChange={(code) =>
                       setLocationDraft((d) => ({
                         ...d,
@@ -600,7 +715,7 @@ function Details({
                   value={locationDraft.landmark}
                   onChangeText={(v) => setLocationDraft((d) => ({ ...d, landmark: v }))}
                 />
-                <View className="gap-2 rounded-xl bg-card p-4">
+                <View className="gap-2 rounded-lg bg-card p-4">
                   <Text size="sm" weight="semibold">
                     Home location pin
                   </Text>
@@ -622,13 +737,13 @@ function Details({
               <>
                 <ProfileHeading title={profile.fullName} description={identifier} />
                 {uri ? <Field className="gap-1">
-                  <Field.Label>Profile photo</Field.Label>
-                  <View className="flex-row items-center gap-3 rounded-xl bg-card p-3">
+                  <Field.Label>{t("profile.photoTitle")}</Field.Label>
+                  <View className="flex-row items-center gap-3 rounded-lg bg-card p-3">
                     <Avatar size="xl" source={{ uri }} accessibilityLabel="New profile photo" />
                     <Text size="sm">New profile photo</Text>
                   </View>
                 </Field> : null}
-                <View className="gap-4 rounded-xl bg-card p-4">
+                <View className="gap-4 rounded-lg bg-card p-4">
                   {phone.replace(/\D/g, "") !== baseline.phone ? (
                     <>
                       <DetailRow label="Previous contact" value={baseline.phone || "Not set"} />

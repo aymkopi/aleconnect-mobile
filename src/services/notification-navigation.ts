@@ -127,7 +127,19 @@ export function accountLinkingPushFromData(data: unknown): AccountLinkingPush | 
   return { context: "account_linking", requestId: value.requestId.trim(), ...(decision ? { decision } : {}) };
 }
 
+export function advisoryReminderPushFromData(data: unknown): { context: "advisory"; event: "advisory.reminder"; version: 1; advisoryId: string; occurrenceId?: string } | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const value = data as Record<string, unknown>;
+  if (value.event !== "advisory.reminder" || value.version !== 1) return null;
+  const advisoryId = typeof value.advisoryId === "string" ? value.advisoryId.trim() : "";
+  if (!advisoryId) return null;
+  const occurrenceId = typeof value.occurrenceId === "string" && value.occurrenceId.trim() ? value.occurrenceId.trim() : undefined;
+  return { context: "advisory", event: "advisory.reminder", version: 1, advisoryId, ...(occurrenceId ? { occurrenceId } : {}) };
+}
+
 export function advisoryIdFromPushData(data: unknown) {
+  const reminder = advisoryReminderPushFromData(data);
+  if (reminder) return reminder.advisoryId;
   if (!data || typeof data !== "object") return null;
   const value = data as Record<string, unknown>;
   if (value.context !== "advisory" && value.entityType !== "advisory") {

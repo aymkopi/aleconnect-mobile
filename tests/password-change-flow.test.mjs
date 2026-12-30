@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../src/i18n/messages.ts";
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return {promise,resolve}; }
 function hooks() {
@@ -33,6 +34,7 @@ async function fixture(t, responder) {
     "@/lib/consumer-password-policy":{consumerPasswordError},
     "@/features/auth/password-requirements":{PasswordRequirements:"Requirements"},
     "@/hooks/use-app-colors":{useAppColors:()=>["#006DBB","#64748B"]},
+    "@/i18n/locale-context":{useLocale:()=>({locale:"en",setLocale:async()=>{},t:k=>translate("en",k)})},
     "./profile-ui":{ProfileGate:"Gate",ProfileHeading:"Heading",ProfileNotice:"Notice",ProfileField:"Field",useProfileTask:()=>()=>true,useProfileBackGuard:()=>()=>{}},
     "@/services/api":api,
     "@/services/auth":{requestPasswordChange:async(body,token)=>{

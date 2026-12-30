@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import * as authState from "../src/features/auth/auth-state.ts";
 import { validatePasswordChange } from "../src/features/profile/profile-state.ts";
+import { translate } from "../src/i18n/messages.ts";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() {
   let resolve;
@@ -89,6 +90,13 @@ async function load(file, mocks, expose = "") {
         "./auth-state": authState,
         "@/features/auth/auth-state": authState,
         "@/features/profile/profile-state": { validatePasswordChange },
+        "@/i18n/locale-context": {
+          useLocale: () => ({
+            locale: "en",
+            setLocale: async () => {},
+            t: (key) => translate("en", key),
+          }),
+        },
         "@/components/panelui/button": { Button: "Button" },
         "@/components/panelui/text": { Text: "Text" },
         "@/components/panelui/spinner": { Spinner: "Spinner" },

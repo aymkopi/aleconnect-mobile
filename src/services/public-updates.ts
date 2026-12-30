@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { advisoryScopeKey, fetchActiveAdvisories, normalizeMobileAdvisory, normalizePublicPhoto, type AdvisoryScope, type MobileAdvisory, type MobilePublicPhoto } from "@/services/advisories";
-import { apiRequest, ApiRequestError } from "@/services/api";
+import { apiRequest, ApiRequestError, getAuthTokenRevision } from "@/services/api";
 import { claimRefresh } from "@/utils/refresh-cooldown";
 
 export type MobilePublicUpdate =
@@ -68,7 +68,7 @@ async function readCache(scope: AdvisoryScope, limit: number, allowStale = false
       if (Number.isFinite(effectiveMs) && effectiveMs > now) return false;
       return true;
     });
-    return { ...value, items: currentItems.slice(0, limit), isStale: allowStale && age > cacheTtlMs };
+    return { ...value, items: currentItems.slice(0, limit), isStale: (allowStale && age > cacheTtlMs) || currentItems.length < value.items.length };
   } catch {
     return null;
   }
@@ -93,6 +93,7 @@ export async function fetchPublicUpdates(options: AdvisoryScope & { limit?: numb
   if (existing) return existing;
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
+  const startTokenRevision = options.publicOnly ? null : getAuthTokenRevision();
   const request = apiRequest<MobilePublicUpdatesPage>(
     `${options.publicOnly ? "/api/mobile/public/updates" : "/api/mobile/public-updates"}?${params}`,
     {},
@@ -100,7 +101,9 @@ export async function fetchPublicUpdates(options: AdvisoryScope & { limit?: numb
   )
     .then(async (response) => {
       const normalized = normalizePage(response);
-      if (!cursor) await writeCache(options, limit, normalized);
+      if (!cursor && (startTokenRevision === null || getAuthTokenRevision() === startTokenRevision)) {
+        await writeCache(options, limit, normalized);
+      }
       return normalized;
     })
     .catch(async (error) => {

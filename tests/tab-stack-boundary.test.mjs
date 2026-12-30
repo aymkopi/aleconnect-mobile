@@ -101,6 +101,7 @@ test('Security Back reveals the original tabs without remounting other loaded pa
   'react/jsx-runtime': { jsx, jsxs: jsx },
   'expo-router': { useRouter: () => ({ replace: navigate('REPLACE'), dismissTo: navigate('POP_TO') }) },
   '@/hooks/use-app-colors': { useAppColors: () => ['blue'] },
+  '@/i18n/locale-context': { useLocale: () => ({ locale: 'en', setLocale: async () => {}, t: key => key }) },
  };
  const source = await readFile(new URL('../src/features/profile/security-screen.tsx', import.meta.url), 'utf8');
  const exports = {};

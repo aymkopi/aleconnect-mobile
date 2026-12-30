@@ -16,6 +16,7 @@ async function background(preview) {
     "react-native": {Platform:{OS:"android"}},
     "@/constants/panelui-preview": {PANELUI_PREVIEW:preview},
     "@/services/api": {getAuthToken:async()=>{calls.push("token");return "secret";},apiRequest:async(path)=> path.includes("identity") ? {identityUserId:"owner", authorizedServiceAccountIds:["service"],accessRevision:3} : {user:{id:"owner"}}},
+    "@/features/accounts/contract": {normalizeConsumerIdentity:(v)=>v},
     "@/services/report-queue": {syncReportQueue:async(scope)=>{calls.push(["sync",scope]);return queue;}},
     "@/services/report-submission-events": {recordReportSubmissionCompletions:async(items)=>{calls.push(["completion",items]);}}
   };

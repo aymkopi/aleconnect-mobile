@@ -1,11 +1,15 @@
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Building2, Check, ClipboardCheck, MapPin } from "lucide-react-native";
+import { Building2, ClipboardCheck, Copy, MapPin } from "lucide-react-native";
+import * as Clipboard from "expo-clipboard";
+import { ReportReceivedSpot } from "@/components/brand-icons";
 import { Button } from "@/components/panelui/button";
 import { Text } from "@/components/panelui/text";
+import { toast } from "@/components/panelui/toast";
 import { ReportStatusBadge } from "./report-status-badge";
 import { PreviewLabel } from "@/components/preview-label";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 
 export function ReportReceipt({
   ticketNumber,
@@ -28,11 +32,11 @@ export function ReportReceipt({
   onTrack: () => void;
   onHome: () => void;
 }) {
+  const { locale, t } = useLocale();
   const insets = useSafeAreaInsets();
-  const [primary, muted, success] = useAppColors([
+  const [primary, muted] = useAppColors([
     "primary",
     "muted-foreground",
-    "success",
   ]);
   return (
     <View className="flex-1 bg-background">
@@ -54,9 +58,7 @@ export function ReportReceipt({
           </View>
           <View className="rounded-[20px] bg-card p-4 gap-3">
             <View className="items-center gap-2">
-              <View className="h-10 w-10 rounded-full bg-success/10 items-center justify-center">
-                <Check size={20} color={success} />
-              </View>
+              <ReportReceivedSpot size={88} />
               <Text
                 accessibilityRole="header"
                 className="text-center"
@@ -66,16 +68,35 @@ export function ReportReceipt({
                   lineHeight: 28,
                 }}
               >
-                We’ve received your report.
+                {locale === "en" ? "We’ve received your report." : t("report.receiptTitle")}
               </Text>
-              <Text
-                weight="semibold"
-                className="rounded-xl bg-primary/5 text-primary px-3 py-2"
-              >
-                {ticketNumber}
-              </Text>
+              <View className="flex-row items-center gap-1 rounded-lg bg-primary/5 pl-3 pr-1 py-1">
+                <Text weight="semibold" selectable className="text-primary">
+                  {ticketNumber}
+                </Text>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  style={{ width: 44, height: 44 }}
+                  accessibilityLabel={locale === "en" ? "Copy ticket number" : t("report.copyRef")}
+                  onPress={() =>
+                    void Clipboard.setStringAsync(ticketNumber).then(
+                      (copied) =>
+                        toast.show(
+                          copied
+                            ? { label: "Ticket number copied" }
+                            : { variant: "destructive", label: "Could not copy ticket number" },
+                        ),
+                      () =>
+                        toast.show({ variant: "destructive", label: "Could not copy ticket number" }),
+                    )
+                  }
+                >
+                  <Copy size={16} color={primary} />
+                </Button>
+              </View>
             </View>
-            <View className="rounded-xl bg-background p-3 gap-3">
+            <View className="rounded-lg bg-background p-3 gap-3">
               <View className="flex-row gap-3 items-center">
                 <View className="h-8 w-8 rounded-full bg-primary/5 items-center justify-center">
                   <ClipboardCheck size={18} color={primary} />
@@ -103,7 +124,7 @@ export function ReportReceipt({
                   </Text>
                 </View>
                 <Text size="xs" muted>
-                  {photoCount} photos attached
+                  {photoCount} photo{photoCount === 1 ? "" : "s"} attached
                 </Text>
                 <Text size="xs" muted>{fixture ? "Sample receipt" : "Received just now"}</Text>
               </View>
@@ -124,7 +145,7 @@ export function ReportReceipt({
             </View>
             <View className="flex-row gap-3">
               <Button variant="ghost" className="flex-1" onPress={onHome}>
-                Back to Home
+                {locale === "en" ? "Back to Home" : t("profile.goToHome")}
               </Button>
               <Button className="flex-1 rounded-2xl" onPress={onTrack}>
                 Track report

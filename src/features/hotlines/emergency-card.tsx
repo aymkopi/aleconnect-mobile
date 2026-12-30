@@ -4,12 +4,14 @@ import { Text } from "@/components/panelui/text";
 import { toast } from "@/components/panelui/toast";
 import { useVisualPreview } from "@/context/visual-preview-context";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import * as Clipboard from "expo-clipboard";
 import { useFocusEffect } from "expo-router";
 import { Copy, Siren } from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { openContact } from "./contact-card";
+
 export function EmergencyCard() {
   const [focused, setFocused] = useState(false);
   useFocusEffect(
@@ -19,30 +21,40 @@ export function EmergencyCard() {
     }, []),
   );
   const { publicFixtures: fixtures } = useVisualPreview();
+  const { locale, t } = useLocale();
   const [destructive] = useAppColors(["destructive"]);
   return (
-    <View className="rounded-xl overflow-hidden p-3 gap-2 bg-[#FFF0F1] dark:bg-[#371D29] ">
-      <View className="flex-row items-center gap-2">
-        <Siren size={24} color={destructive} />
-        <View className="flex-1">
+    <View className="overflow-hidden rounded-lg bg-destructive-soft p-4 gap-3">
+      <View className="flex-row items-center gap-3">
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-background">
+          <Siren size={20} color={destructive} />
+        </View>
+        <View className="flex-1 min-w-0 gap-0.5">
           <Text
             weight="bold"
-            style={{ fontSize: 25, lineHeight: 30 }}
-            className="text-[#AD2835] dark:text-[#FFA6AE]"
+            size="2xl"
+            className="text-destructive leading-7"
+            style={{ fontVariant: ["tabular-nums"] }}
           >
             911
           </Text>
-          <Text size="xs" className="text-[#AD2835] dark:text-[#FFA6AE]">
-            National emergency
+          <Text size="xs" className="text-destructive leading-4">
+            {t("hotlines.emergencyTitle")}
           </Text>
         </View>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
+          className="h-9 w-9 rounded-full"
+          hitSlop={6}
           accessibilityLabel="Copy emergency number 911"
           onPress={() =>
             void Clipboard.setStringAsync("911")
-              .then(() => toast.show({ label: "911 copied" }))
+              .then(() =>
+                toast.show({
+                  label: locale === "en" ? "911 copied" : t("common.copied"),
+                }),
+              )
               .catch(() =>
                 toast.show({
                   variant: "destructive",
@@ -64,13 +76,20 @@ export function EmergencyCard() {
         accessibilityLabel="Hold to open the dialer for 911"
         onComplete={() =>
           fixtures
-            ? toast.show({ label: "Dialling disabled in visual fixtures" })
+            ? toast.show({
+                label:
+                  locale === "en"
+                    ? "Dialing disabled in visual fixtures"
+                    : t("hotlines.dialingDisabled"),
+              })
             : void openContact("tel:911")
         }
       >
-        <ProgressButton.Label>Hold to call 911</ProgressButton.Label>
+        <ProgressButton.Label>{t("hotlines.holdToCall")}</ProgressButton.Label>
         <ProgressButton.Done>
-          <Text weight="semibold">Opening dialer</Text>
+          <Text weight="semibold">
+            {locale === "en" ? "Opening dialer" : t("hotlines.openDialer")}
+          </Text>
         </ProgressButton.Done>
       </ProgressButton>
     </View>

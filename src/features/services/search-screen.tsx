@@ -16,9 +16,11 @@ import { useVisualPreview } from "@/context/visual-preview-context";
 import { fetchHotlines } from "@/services/hotlines";
 import { fetchComplaintReportPage } from "@/services/reports";
 import { fixtureHotlines, fixtureReports } from "@/features/main-fixtures";
+import { useLocale } from "@/i18n/locale-context";
 import { searchServices } from "./catalog";
 import { ServiceRow } from "./service-row";
 export default function SearchScreen() {
+  const { t } = useLocale();
   const router = useRouter(),
     params = useLocalSearchParams<{ q?: string }>();
   const { openFeature } = useGuestAccess();
@@ -78,32 +80,34 @@ export default function SearchScreen() {
     : (reports.data?.reports ?? []);
   return (
     <ReportPage
-      title="Search"
+      title={t("search.title")}
       onBack={() =>
         router.canGoBack() ? router.back() : router.replace("/home")
       }
       footer={
-        <Button variant="outline" onPress={() => setQuery("")}>
-          Clear search
-        </Button>
+        query ? (
+          <Button variant="outline" onPress={() => setQuery("")}>
+            {t("search.clearSearch")}
+          </Button>
+        ) : undefined
       }
     >
       <Text weight="semibold" size="lg">
-        Find what you need
+        {t("search.emptyTitle")}
       </Text>
       <SearchField
         value={query}
         onChangeText={setQuery}
-        placeholder="Search services, reports or hotlines"
+        placeholder={t("search.placeholder")}
       />
       {!term ? (
         <Text muted size="sm">
-          Search for a service, report number, agency or contact number.
+          {t("search.emptyBody")}
         </Text>
       ) : (
         <>
-          <Text muted size="xs">
-            SERVICES
+          <Text weight="semibold" size="sm">
+            {t("search.services")}
           </Text>
           <View className="gap-2">
             {catalog.map((s) => (
@@ -118,16 +122,16 @@ export default function SearchScreen() {
           </View>
           {!catalog.length ? (
             <Text muted size="sm">
-              No matching services.
+              {t("search.noResults")}
             </Text>
           ) : null}
           {session || fixtures ? (
             <>
-              <Text muted size="xs">
-                YOUR REPORTS
+              <Text weight="semibold" size="sm">
+                {t("search.yourReports")}
               </Text>
               {reports.busy && !reports.data ? <ContentSkeleton layout="report" count={2} label="Searching reports" /> : null}
-              {reports.error ? <DataNotice title="Reports search couldn’t load" description="Other search results remain available. Reconnect and retry this search." actionLabel="Retry reports search" busy={reports.busy} onAction={() => void reports.reload(true)} /> : null}
+              {reports.error ? <DataNotice title="Reports search couldn’t load" description="Other search results remain available. Reconnect and retry this search." actionLabel={t("common.retry")} busy={reports.busy} onAction={() => void reports.reload(true)} /> : null}
               {rows.map((r) => (
                 <ServiceRow
                   key={r.id}
@@ -143,7 +147,7 @@ export default function SearchScreen() {
               ))}
               {!reports.busy && !reports.error && !rows.length ? (
                 <Text muted size="sm">
-                  No matching reports.
+                  {t("search.noResults")}
                 </Text>
               ) : null}
               {reports.data?.nextCursor ? (
@@ -156,7 +160,7 @@ export default function SearchScreen() {
                     })
                   }
                 >
-                  View all matching reports
+                  {t("report.viewAll")}
                 </Button>
               ) : null}
             </>
@@ -168,11 +172,11 @@ export default function SearchScreen() {
               onPress={() => openFeature("/reports")}
             />
           )}
-          <Text muted size="xs">
-            HOTLINES
+          <Text weight="semibold" size="sm">
+            {t("search.hotlines")}
           </Text>
           {contacts.busy && !contacts.data ? <ContentSkeleton layout="contact" count={2} label="Searching hotlines" /> : null}
-          {contacts.error ? <DataNotice title="Hotlines search couldn’t load" description="Other search results remain available. Reconnect and retry to find contacts." actionLabel="Retry hotlines search" busy={contacts.busy} onAction={() => void contacts.reload(true)} /> : null}
+          {contacts.error ? <DataNotice title="Hotlines search couldn’t load" description="Other search results remain available. Reconnect and retry to find contacts." actionLabel={t("common.retry")} busy={contacts.busy} onAction={() => void contacts.reload(true)} /> : null}
           {hotlines.map((a) => (
             <ServiceRow
               key={a.id}
@@ -189,11 +193,11 @@ export default function SearchScreen() {
           ))}
           {!contacts.busy && !contacts.error && !hotlines.length ? (
             <Text muted size="sm">
-              No matching contacts.
+              {t("search.noResults")}
             </Text>
           ) : null}
           <ServiceRow
-            title="Search ALECO updates"
+            title={t("advisories.searchUpdatesTitle")}
             description={"Advisories and posts matching “" + term + "”"}
             icon="updates"
             onPress={() =>

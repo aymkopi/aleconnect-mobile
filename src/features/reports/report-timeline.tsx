@@ -3,6 +3,7 @@ import { Info } from "lucide-react-native";
 import { Alert } from "@/components/panelui/alert";
 import { Button } from "@/components/panelui/button";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import { useUniwind } from "uniwind";
 import { consumerTicketStatusColors } from "./status";
 import { Text } from "@/components/panelui/text";
@@ -21,16 +22,21 @@ import {
 } from "./detail-presentation";
 
 export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: ReportDetail; onStatusInfo: () => void; onUpdate: (update: ConsumerServiceMemoUpdate) => void }) {
+  const { t } = useLocale();
   const [primary] = useAppColors(["primary"]);
   const { theme } = useUniwind();
   const dark = theme === "dark" || theme.endsWith("-dark");
   const rows = reportTimelineRows(report);
   const updates = memoUpdatesByHistoryId(report);
   return (
-    <View className="rounded-xl bg-card p-3">
-      <View style={{ position: "absolute", right: 4, top: 4, zIndex: 1 }}>
+    <View className="rounded-lg bg-card p-3 gap-2">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text size="sm" weight="semibold" accessibilityRole="header">
+          {t("report.progressTimeline")}
+        </Text>
         <Button variant="ghost" size="icon" accessibilityLabel="What the statuses mean" onPress={onStatusInfo}><Info size={20} color={primary} /></Button>
       </View>
+      <View>
       {rows.map((row, index) => {
         const closureAlert = row.status === "closed" ? consumerClosureAlert(row.note) : null;
         const rejectionReason = reportRejectionAlert(row, report.currentRejectionReason);
@@ -50,7 +56,7 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
           </View>
           <View
             className="flex-1 gap-0.5"
-            style={{ paddingBottom: index < rows.length - 1 ? 16 : 0, paddingRight: index === 0 ? 44 : 0 }}
+            style={{ paddingBottom: index < rows.length - 1 ? 16 : 0 }}
           >
             {!report.closurePolicy&&rows.some(item=>(item.followUpCycle??0)>0)&&(index===0||row.followUpStart)?<Text size="xs" weight="semibold" className="text-primary mb-2">{row.followUpCycle?`Follow-up ${row.followUpCycle}`:"Initial report"}</Text>:null}
             <Text size="sm" weight={row.current ? "semibold" : "normal"}>
@@ -92,6 +98,7 @@ export function ReportTimeline({ report, onStatusInfo, onUpdate }: { report: Rep
           Earlier status history is not available.
         </Text>
       ) : null}
+      </View>
     </View>
   );
 }

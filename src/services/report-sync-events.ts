@@ -8,12 +8,29 @@ import {
   isIncomingReportStatusEventNewer,
   type ReportStatusEventMarker,
 } from "@/services/report-sync-ordering";
+import { getAuthTokenRevision } from "@/services/api";
 import {
   complaintReportsNeedRevalidation,
   fetchComplaintReportDetail,
   markComplaintReportsForRevalidation,
   projectComplaintReportStatus,
 } from "@/services/reports";
+
+export type ReportStatusPushScope = {
+  authorizedServiceAccountIds?: readonly string[];
+  accessRevision?: number;
+};
+
+function warnDev(message: string, error?: unknown): void {
+  if (typeof __DEV__ !== "undefined" && __DEV__) {
+    console.warn(message, error);
+  }
+}
+
+export function clearReportStatusMarkers(): void {
+  markerMemory.clear();
+  markerOperations.clear();
+}
 
 export type ReportStatusChangedEvent = TicketStatusChangedPush & {
   userId: string;
@@ -70,7 +87,7 @@ async function readMarkers(
     markerMemory.set(userId, parsed);
     return { ...parsed };
   } catch (error) {
-    console.warn("Failed to read report status event ordering", error);
+    warnDev("Failed to read report status event ordering", error);
     const fallback = markerMemory.get(userId) ?? {};
     return { ...fallback };
   }
@@ -99,6 +116,7 @@ export function requestReportRevalidation(userId: string): void {
 export async function handleReportStatusPush(
   data: unknown,
   userId: string,
+  scope?: ReportStatusPushScope,
 ): Promise<boolean> {
   if (!userId) return false;
   const classification = classifyTicketStatusChangedPushData(data);
@@ -108,8 +126,10 @@ export async function handleReportStatusPush(
   }
   if (classification.kind !== "valid") return false;
   const event = classification.event;
+  const startTokenRevision = getAuthTokenRevision();
 
   return serializeMarkerOperation(userId, async () => {
+    if (getAuthTokenRevision() !== startTokenRevision) return false;
     const markers = await readMarkers(userId);
     const current = markers[event.ticketId] ?? null;
     if (!isIncomingReportStatusEventNewer(current, event)) return false;
@@ -134,20 +154,26 @@ export async function handleReportStatusPush(
       markerKey(userId),
       JSON.stringify(nextMarkers),
     ).catch((error) => {
-      console.warn("Failed to persist report status event ordering", error);
+      warnDev("Failed to persist report status event ordering", error);
     });
 
-    // Patch the matching cached report immediately, then verify only
-    // this ticket against the authoritative detail endpoint.
+    // Cross-check push-supplied account metadata against the active authorized
+    // scope so an untrusted payload cannot target another account's cache key.
     const rawData = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
-    const serviceAccountId = typeof rawData.serviceAccountId === "string" && rawData.serviceAccountId.trim()
+    const rawServiceAccountId = typeof rawData.serviceAccountId === "string" && rawData.serviceAccountId.trim()
       ? rawData.serviceAccountId.trim()
       : undefined;
-    const accessRevision = typeof rawData.accessRevision === "number" && Number.isFinite(rawData.accessRevision)
+    const rawAccessRevision = typeof rawData.accessRevision === "number" && Number.isFinite(rawData.accessRevision)
       ? rawData.accessRevision
       : typeof rawData.accessRevision === "string" && rawData.accessRevision.trim() && Number.isFinite(Number(rawData.accessRevision))
         ? Number(rawData.accessRevision)
         : undefined;
+    const serviceAccountId = rawServiceAccountId && (!scope?.authorizedServiceAccountIds || scope.authorizedServiceAccountIds.includes(rawServiceAccountId))
+      ? rawServiceAccountId
+      : undefined;
+    const accessRevision = rawAccessRevision !== undefined && (scope?.accessRevision === undefined || rawAccessRevision === scope.accessRevision)
+      ? rawAccessRevision
+      : scope?.accessRevision;
     const cacheKeys = Array.from(new Set([
       userId,
       ...(accessRevision !== undefined || serviceAccountId
@@ -161,6 +187,7 @@ export async function handleReportStatusPush(
       ? { serviceAccountId, accessRevision }
       : undefined;
     void (async () => {
+      if (getAuthTokenRevision() !== startTokenRevision) return;
       try {
         await Promise.all(
           cacheKeys.map((cacheKey) =>
@@ -172,13 +199,16 @@ export async function handleReportStatusPush(
           ),
         );
       } catch (error) {
-        console.warn("Failed to project report status into cache", error);
+        warnDev("Failed to project report status into cache", error);
       }
 
+      if (getAuthTokenRevision() !== startTokenRevision) return;
       try {
         const detail = detailOptions
           ? await fetchComplaintReportDetail(event.ticketId, detailOptions)
           : await fetchComplaintReportDetail(event.ticketId);
+
+        if (getAuthTokenRevision() !== startTokenRevision) return;
 
         // A newer push may have arrived while the API request was running.
         // Do not allow this older request to overwrite the newer event.
@@ -209,6 +239,8 @@ export async function handleReportStatusPush(
           ),
         );
 
+        if (getAuthTokenRevision() !== startTokenRevision) return;
+
         // Usually the push status and API status will match.
         // Only publish again when the server returned something different.
         if (authoritativeStatus !== event.status) {
@@ -220,10 +252,11 @@ export async function handleReportStatusPush(
           );
         }
       } catch (error) {
+        if (getAuthTokenRevision() !== startTokenRevision) return;
         // Do not immediately fetch the entire report list.
         // Mark it stale so resume/reconnect/manual refresh can recover.
         cacheKeys.forEach((cacheKey) => markComplaintReportsForRevalidation(cacheKey));
-        console.warn("Failed to revalidate report after status push", error);
+        warnDev("Failed to revalidate report after status push", error);
       }
     })();
 

@@ -9,6 +9,7 @@ import { ReportPage } from "@/features/reports/components/report-page";
 import { ProfileNotice, useProfileBackGuard } from "@/features/profile/profile-ui";
 import { validatePasswordChange } from "@/features/profile/profile-state";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { useLocale } from "@/i18n/locale-context";
 import { changeConsumerPassword } from "@/services/auth";
 import { signInIntent, passwordChangeConfirmed } from "./auth-state";
 import { AuthPasswordField } from "./auth-password-field";
@@ -24,6 +25,7 @@ function RequiredPasswordForm({ returnToEmail, onReturnToEmail }: {
   returnToEmail: boolean; onReturnToEmail: () => void;
 }) {
   const { session, isLoading, refreshSession, signOut } = useAuthSession();
+  const { locale, t } = useLocale();
   const params = useLocalSearchParams<{
     mode?: string | string[]; linking?: string | string[]; returnTo?: string | string[];
   }>();
@@ -113,13 +115,13 @@ function RequiredPasswordForm({ returnToEmail, onReturnToEmail }: {
   if (complete || linkingReady) return (
     <ReportPage title={complete ? "Password updated" : "Continue account linking"}
       onBack={continueToDestination} footer={<Button loading={busy} disabled={busy}
-        onPress={continueToDestination} style={{ minHeight: 48 }} accessibilityLabel="Continue">
-        <Text size="sm" weight="semibold" className="text-primary-foreground">Continue</Text>
+        onPress={continueToDestination} style={{ minHeight: 48 }} accessibilityLabel={t("common.continue")}>
+        <Text size="sm" weight="semibold" className="text-primary-foreground">{t("common.continue")}</Text>
       </Button>}>
       <Text accessibilityRole="header" style={{ fontFamily: "PlusJakartaSans_600SemiBold", fontSize: 18, lineHeight: 26 }}>
         {complete ? "Your password is updated" : "Your account password is ready"}
       </Text>
-      <View accessibilityLiveRegion="polite" className="gap-1 rounded-xl bg-card p-3">
+      <View accessibilityLiveRegion="polite" className="gap-1 rounded-lg bg-card p-3">
         <Text size="sm" weight="semibold">{complete ? "Use your new password next time" : "Return to your email sign-in"}</Text>
         <Text size="sm">{complete ? "Your current account details and linked service accounts remain available."
           : "Sign in with your email to request linking this ALECO account."}</Text>
@@ -130,9 +132,9 @@ function RequiredPasswordForm({ returnToEmail, onReturnToEmail }: {
     </ReportPage>
   );
   return (
-    <ReportPage title="Secure your account" onBack={() => void leave()} footer={<>
-      <Button loading={busy} disabled={busy} onPress={() => void save()} style={{ minHeight: 48 }} accessibilityLabel={updated ? "Confirm session" : "Update password"}>
-        <Text size="sm" weight="semibold" className="text-primary-foreground">{updated ? "Confirm session" : "Update password"}</Text>
+    <ReportPage title={locale === "en" ? "Secure your account" : t("auth.requiredPasswordTitle")} onBack={() => void leave()} footer={<>
+      <Button loading={busy} disabled={busy} onPress={() => void save()} style={{ minHeight: 48 }} accessibilityLabel={updated ? "Confirm session" : t("auth.requiredPasswordTitle")}>
+        <Text size="sm" weight="semibold" className="text-primary-foreground">{updated ? "Confirm session" : t("auth.requiredPasswordTitle")}</Text>
       </Button>
       <Button variant="outline" disabled={busy} style={{ minHeight: 48 }}
         accessibilityLabel="Get help" onPress={() => router.push({ pathname: "/sign-in-help", params: {

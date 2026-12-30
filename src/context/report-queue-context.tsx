@@ -47,13 +47,13 @@ export function ReportQueueProvider({ children, syncEnabled = true }: PropsWithC
   const { accountContext } = useConsumerAccount();
   const userId = session?.user.id;
   const queueScope = useMemo(() => {
-    if (accountContext) return {
+    if (!accountContext) return null;
+    return {
       identityUserId: accountContext.identityUserId,
       authorizedServiceAccountIds: accountContext.authorizedServiceAccountIds,
       accessRevision: accountContext.accessRevision,
     };
-    return userId ? { identityUserId: userId, authorizedServiceAccountIds: [userId], accessRevision: 0 } : null;
-  }, [accountContext, userId]);
+  }, [accountContext]);
   const latestScope = useRef(queueScope);
   latestScope.current = queueScope;
   const scopeCurrent = useCallback(() => !!queueScope && !!latestScope.current &&
@@ -106,7 +106,7 @@ export function ReportQueueProvider({ children, syncEnabled = true }: PropsWithC
 
   useEffect(() => {
     void refresh();
-    if (userId) { void sync(); if (syncEnabled) void syncConsumerUpdateQueue().catch(() => {}); }
+    if (userId && queueScope) { void sync(); if (syncEnabled) void syncConsumerUpdateQueue().catch(() => {}); }
   }, [queueScope, refresh, sync, userId, syncEnabled]);
 
   useEffect(() => {
@@ -164,12 +164,14 @@ export function ReportQueueProvider({ children, syncEnabled = true }: PropsWithC
       },
       retry: async (id) => {
         if (!syncEnabled) return [];
-        await retryQueuedReport(id);
+        if (!queueScope || !scopeCurrent()) return [];
+        await retryQueuedReport(id, queueScope);
         return sync();
       },
       remove: async (id) => {
         if (!syncEnabled) return;
-        await removeQueuedReport(id);
+        if (!queueScope || !scopeCurrent()) return;
+        await removeQueuedReport(id, queueScope);
         await refresh();
       },
     }),

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { translate } from "../src/i18n/messages.ts";
 
 const source = await readFile(new URL("../src/features/profile/alerts-screen.tsx", import.meta.url), "utf8");
 const settings = {
@@ -39,13 +40,17 @@ function harness({ permission, registered, value = settings, accountNumber = "10
     "expo-router": { useRouter: () => ({ canGoBack: () => true, back() {}, replace() {}, push: route => routes.push(route) }) },
     "@react-native-community/netinfo": {}, "expo-notifications": {},
     "lucide-react-native": { Bell: "Bell", Zap: "Zap" },
+    "@/components/panelui/badge": { Badge: "Badge" },
     "@/components/panelui/button": { Button: "Button" },
+    "@/components/panelui/separator": { Separator: "Separator" },
     "@/components/panelui/dialog": { Dialog: component("Dialog", ["Content", "Title", "Description", "Footer"]) },
+    "@/components/panelui/micro": { Micro: component("Micro", ["Summary", "Content", "Description", "Progress", "Actions", "Action"]) },
     "@/components/panelui/switch": { Switch: "Switch" },
     "@/components/panelui/text": { Text: "Text" },
     "@/features/reports/components/report-page": { ReportPage: "ReportPage" },
     "@/hooks/use-scoped-read": { useScopedRead: () => ({ data: value, busy: false, reload: async () => {} }) },
     "@/hooks/use-app-colors": { useAppColors: () => ["#006bb8", "#66737d"] },
+    "@/i18n/locale-context": { useLocale: () => ({ locale: "en", setLocale: async () => {}, t: (k) => translate("en", k) }) },
     "@/services/notification-settings": {}, "@/services/push-notifications": {},
     "@/constants/panelui-preview": { PANELUI_PREVIEW: true },
     "./profile-ui": { ProfileGate: "ProfileGate", ProfileNotice: "ProfileNotice", useProfileTask: () => () => true, useProfileBackGuard: () => () => {} },
@@ -67,7 +72,7 @@ function harness({ permission, registered, value = settings, accountNumber = "10
 test("alerts show automatic coverage for every account without manual feeder controls", () => {
   const h = harness();
   const tree = h.render(), copy = tree.map(textOf).join(" ");
-  for (const expected of ["10004821", "10007604", "Rawis, Legazpi City", "Bitano Feeder 1", "Feeder coverage is not available", "only advisories addressed to everyone"]) assert.ok(copy.includes(expected), expected);
+  for (const expected of ["••4821", "••7604", "Rawis, Legazpi City", "Bitano Feeder 1", "Local outage alerts aren’t mapped", "general advisories"]) assert.ok(copy.includes(expected), expected);
   assert.ok(!tree.some(node => ["Checkbox", "BottomSheet", "InputGroup.Input"].includes(nameOf(node))));
   assert.ok(!copy.includes("Change areas"));
   tree.find(node => nameOf(node) === "Button" && textOf(node) === "Browse all advisories").props.onPress();

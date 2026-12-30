@@ -6,12 +6,14 @@ import {Text} from '@/components/panelui/text';
 import {BottomSheet} from '@/components/panelui/bottom-sheet';
 import {Rating} from '@/components/panelui/rating';
 import {useAppColors} from '@/hooks/use-app-colors';
+import {useLocale} from '@/i18n/locale-context';
 import {readServiceFeedbackDraft,saveServiceFeedbackDraft,sendServiceFeedback,type FeedbackDraft,type ServiceFeedbackInput} from '@/services/feedback';
 import type {ConsumerIntentScope} from '@/services/consumer-intent';
 import {createConsumerUpdateId} from './consumer-updates-contract';
 import {feedbackReceiptMatches,type ServiceFeedback} from './service-feedback-contract';
 const labels=['Very dissatisfied','Dissatisfied','Neutral','Satisfied','Very satisfied'];
 export function ServiceFeedbackSection({ticketId,cycleId,responseVersion,confirmed,available,canWrite,saved,scope,ticketNumber,firstName,openRequest=0,triggerVisible=true,onReceived,onFinished,closurePolicyVersion,onClosed}:{ticketId:string;cycleId:string;responseVersion:number;confirmed:boolean;available:boolean;canWrite:boolean;saved:ServiceFeedback|null;scope:ConsumerIntentScope;ticketNumber?:string;firstName?:string;openRequest?:number;triggerVisible?:boolean;onReceived:(feedback:ServiceFeedback)=>Promise<void>;onFinished?:()=>void;closurePolicyVersion?:1;onClosed?:()=>void}){
+ const {locale,t}=useLocale();
  const [draft,setDraft]=useState<FeedbackDraft|null>(null),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('');
  const [open,setOpen]=useState(false),[score,setScore]=useState(saved?.rating??0),[received,setReceived]=useState<ServiceFeedback|null>(null),[ack,setAck]=useState(false);
  const current=useRef<FeedbackDraft|null>(null),alive=useRef(true),lastRequest=useRef(0),done=useRef(onFinished);
@@ -68,7 +70,7 @@ export function ServiceFeedbackSection({ticketId,cycleId,responseVersion,confirm
     </>}
     {error?<Text accessibilityRole="alert" size="sm" className="text-destructive">{error}</Text>:null}
    </View></BottomSheet.Body>
-   {!ack?<BottomSheet.Footer>{submitted?<Button onPress={()=>setOpen(false)}>Done</Button>:<><Button disabled={!draft||busy||!available||!canWrite||!confirmed||stale} onPress={()=>void send()}>{busy?'Sending…':draft?.pending?'Retry rating':'Submit rating'}</Button><Button variant="ghost" onPress={()=>setOpen(false)}>Not now</Button></>}</BottomSheet.Footer>:null}
+   {!ack?<BottomSheet.Footer>{submitted?<Button onPress={()=>setOpen(false)}>{t('common.done')}</Button>:<><Button disabled={!draft||busy||!available||!canWrite||!confirmed||stale} onPress={()=>void send()}>{busy?'Sending…':draft?.pending?'Retry rating':locale==='en'?'Submit rating':t('common.submit')}</Button><Button variant="ghost" onPress={()=>setOpen(false)}>Not now</Button></>}</BottomSheet.Footer>:null}
   </BottomSheet.Content>
  </BottomSheet>;
 }

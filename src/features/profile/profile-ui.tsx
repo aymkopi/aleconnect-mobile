@@ -140,8 +140,8 @@ export function ProfileNotice({
       accessibilityLiveRegion="polite"
       className={
         danger
-          ? "gap-1 rounded-xl bg-destructive/10 p-3"
-          : "gap-1 rounded-xl bg-primary/5 p-3"
+          ? "gap-1 rounded-lg bg-destructive/10 p-3"
+          : "gap-1 rounded-lg bg-primary/5 p-3"
       }
     >
       <Text size="sm" weight="semibold" className={danger ? "text-destructive" : "text-primary"}>
@@ -170,7 +170,7 @@ export function ProfileField({
         <InputGroup.Input
           {...props}
           accessibilityLabel={label}
-          className="min-h-12 rounded-xl bg-card"
+          className="min-h-12 rounded-lg bg-card"
           style={{ minHeight: 48, fontSize: 14, lineHeight: 20 }}
           secureTextEntry={secret && !show}
           autoCapitalize={secret ? "none" : props.autoCapitalize}

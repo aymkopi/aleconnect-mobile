@@ -9,7 +9,7 @@ const LOCALES: readonly AppLocale[] = ["en", "fil", "bcl"];
 export function LanguageSelector() {
   const { locale, setLocale, t } = useLocale();
   return (
-    <View className="gap-2 rounded-xl bg-card p-3">
+    <View className="gap-2 rounded-lg bg-card p-3">
       <Text weight="semibold" size="sm">
         {t("common.language")}
       </Text>

@@ -40,18 +40,18 @@ export function ServiceRow({
       variant="outline"
       fullWidth
       onPress={onPress}
-      className="bg-card rounded-xl justify-start"
+      className="bg-card rounded-lg justify-start"
       style={{ minHeight: 64, padding: 12, gap: 12 }}
     >
-      <View className="h-8 w-8 rounded-xl bg-primary/10 items-center justify-center">
+      <View className="h-8 w-8 rounded-lg bg-accent items-center justify-center">
         <Icon size={18} color={primary} />
       </View>
       <View className="flex-1 gap-0.5">
-        <Text weight="semibold" style={{ fontSize: 14, lineHeight: 20 }}>
+        <Text size="sm" weight="semibold" className="leading-5">
           {title}
         </Text>
         {description ? (
-          <Text muted style={{ fontSize: 12, lineHeight: 18 }}>
+          <Text size="xs" muted className="leading-4">
             {description}
           </Text>
         ) : null}

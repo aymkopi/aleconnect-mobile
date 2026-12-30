@@ -16,7 +16,7 @@ export function HazardSafetyCard({ visible }: { visible: boolean }) {
   return (
     <View
       accessibilityRole="alert"
-      className="gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3.5"
+      className="gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3.5"
     >
       <View className="flex-row items-center gap-2">
         <AlertTriangle size={18} color="#b45309" />

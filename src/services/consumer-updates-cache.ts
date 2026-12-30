@@ -10,10 +10,23 @@ import {RATE_LIMIT_MESSAGE} from '@/utils/rate-limit';
 const memory=new Map<string,ConsumerUpdatesPage>(),flights=new Map<string,Promise<ConsumerUpdatesPage>>(),pulled=new Map<string,number>(),blocked=new Map<string,number>(),listeners=new Set<()=>void>();
 const indexKey='consumer_update_heads_v1';
 let writes:Promise<unknown>=Promise.resolve();
+function safeParse(raw:string|null):unknown{
+ if(!raw)return null;
+ try{return JSON.parse(raw);}catch{return null;}
+}
+function pruneTimestamps(now:number){
+ for(const [entry,expiresAt] of blocked)if(expiresAt<=now)blocked.delete(entry);
+ for(const [entry,pulledAt] of pulled)if(now-pulledAt>=10_000)pulled.delete(entry);
+}
+export function clearConsumerUpdateHeadsMemory(){
+ memory.clear();flights.clear();pulled.clear();blocked.clear();
+}
 async function localHead(cacheKey:string){
  if(memory.has(cacheKey))return memory.get(cacheKey)!;
- await writes;const raw=await AsyncStorage.getItem(cacheKey);
- return memory.get(cacheKey)??(raw?normalizeConsumerUpdates(JSON.parse(raw)):null);
+ await writes;const parsed=safeParse(await AsyncStorage.getItem(cacheKey));
+ if(memory.has(cacheKey))return memory.get(cacheKey)!;
+ if(!parsed)return null;
+ try{return normalizeConsumerUpdates(parsed);}catch{return null;}
 }
 function key(scope:ConsumerUpdateScope,ticketId:string,accountId:string){
  if(!scope.authorizedServiceAccountIds.includes(accountId))throw new Error('This service account is unavailable.');
@@ -26,7 +39,7 @@ async function store(cacheKey:string,page:ConsumerUpdatesPage){
  while(memory.size>20)memory.delete(memory.keys().next().value!);
  listeners.forEach(listener=>listener());
  const work=async()=>{
-  const raw=await AsyncStorage.getItem(indexKey),index:unknown=raw?JSON.parse(raw):[];
+  const index:unknown=safeParse(await AsyncStorage.getItem(indexKey));
   const keys=Array.isArray(index)?index.filter((value):value is string=>typeof value==='string'&&value.startsWith(`${indexKey}:`)&&value!==cacheKey):[];
   const next=[cacheKey,...keys];
   await AsyncStorage.setItem(cacheKey,JSON.stringify(page));await AsyncStorage.setItem(indexKey,JSON.stringify(next.slice(0,20)));
@@ -44,10 +57,18 @@ export async function readConsumerUpdateHead(scope:ConsumerUpdateScope,ticketId:
    if(memory.has(cacheKey))return memory.get(cacheKey)!;
    const raw=await AsyncStorage.getItem(cacheKey);
    if(!current())throw new Error('Your sign-in changed.');
-   if(raw){const page=normalizeConsumerUpdates(JSON.parse(raw));memory.set(cacheKey,newerConsumerUpdates(memory.get(cacheKey)??null,page));return memory.get(cacheKey)!;}
+   const parsed=safeParse(raw);
+   if(parsed){
+    try{const page=normalizeConsumerUpdates(parsed);memory.set(cacheKey,newerConsumerUpdates(memory.get(cacheKey)??null,page));return memory.get(cacheKey)!;}
+    catch{/* Ignore unreadable cached head and refetch from server. */}
+   }
   }
   const now=Date.now();
-  if((blocked.get(cacheKey)??0)>now||force&&now-(pulled.get(cacheKey)??0)<10_000)throw new ApiRequestError(RATE_LIMIT_MESSAGE,429,undefined,'metadata',false,'LOCAL_REFRESH_RATE_LIMITED');
+  pruneTimestamps(now);
+  const blockedUntil=blocked.get(cacheKey)??0;
+  const lastPulled=pulled.get(cacheKey)??0;
+  const retryMs=blockedUntil>now?blockedUntil-now:force&&now-lastPulled<10_000?10_000-(now-lastPulled):0;
+  if(retryMs>0)throw new ApiRequestError(RATE_LIMIT_MESSAGE,429,undefined,'metadata',false,'LOCAL_REFRESH_RATE_LIMITED',Math.max(1,Math.ceil(retryMs/1000)));
   pulled.set(cacheKey,now);
   try{
    const incoming=await fetchConsumerUpdates(ticketId,accountId);

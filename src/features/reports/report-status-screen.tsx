@@ -57,12 +57,12 @@ export default function ReportStatusScreen() {
         const Icon = icons[status];
         return <View
           key={status}
-          className="rounded-xl bg-card p-3 gap-2"
+          className="rounded-lg bg-card p-3 gap-2"
           style={{ minHeight: 64 }}
         >
           <View className="flex-row gap-3 items-center">
             <View
-              className="rounded-xl items-center justify-center"
+              className="rounded-lg items-center justify-center"
               style={{ width: 32, height: 32, backgroundColor: consumerTicketStatusColors(status, dark).background }}
             >
               <Icon size={18} color={consumerTicketStatusColors(status, dark).foreground} />

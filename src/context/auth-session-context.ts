@@ -2,6 +2,10 @@ import type { PropsWithChildren } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { clearConsumerAccountCache } from "@/services/consumer-account-cache";
 import { clearConsumerProfileCaches } from "@/hooks/use-consumer-profile";
+import { clearAllComplaintMemoryCaches } from "@/services/reports";
+import { clearConsumerUpdateHeadsMemory } from "@/services/consumer-updates-cache";
+import { clearReportStatusMarkers } from "@/services/report-sync-events";
+import { clearPendingNotificationResponse, setPushNotificationScope } from "@/services/push-notifications";
 import {
   createContext,
   createElement,
@@ -63,10 +67,38 @@ async function readCachedSession(): Promise<AuthSession | null> {
   }
 }
 
+function toCachedSession(value: AuthSession): AuthSession {
+  // Never persist bearer session tokens or extra Better Auth fields (e.g., push tokens)
+  // in plaintext AsyncStorage; the bearer token lives exclusively in SecureStore on native.
+  const user = value.user;
+  return {
+    session: {
+      id: value.session.id,
+      token: "",
+      userId: value.session.userId,
+      expiresAt: value.session.expiresAt,
+    },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      username: user.username,
+      role: user.role,
+      ...(user.mustChangePassword !== undefined ? { mustChangePassword: user.mustChangePassword } : {}),
+      ...(user.identityUserId !== undefined ? { identityUserId: user.identityUserId } : {}),
+      ...(user.sessionMode !== undefined ? { sessionMode: user.sessionMode } : {}),
+      ...(user.authorizedServiceAccountIds !== undefined ? { authorizedServiceAccountIds: [...user.authorizedServiceAccountIds] } : {}),
+      ...(user.defaultServiceAccountId !== undefined ? { defaultServiceAccountId: user.defaultServiceAccountId } : {}),
+      ...(user.accessRevision !== undefined ? { accessRevision: user.accessRevision } : {}),
+      ...(user.capabilities !== undefined ? { capabilities: { ...user.capabilities } } : {}),
+    },
+  };
+}
+
 async function writeCachedSession(value: AuthSession): Promise<void> {
   await AsyncStorage.setItem(
     authSessionCacheKey,
-    JSON.stringify({ fetchedAt: Date.now(), value } satisfies AuthSessionCache),
+    JSON.stringify({ fetchedAt: Date.now(), value: toCachedSession(value) } satisfies AuthSessionCache),
   );
 }
 
@@ -126,6 +158,7 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
         )
           return null;
         setSession(nextSession);
+        setPushNotificationScope(nextSession.user.id);
         await writeCachedSession(nextSession);
         return nextSession;
       } catch (error) {
@@ -153,9 +186,14 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
     [],
   );
 
-  const clearConsumerScopedCaches = useCallback(() => {
-    void AsyncStorage.getAllKeys()
-      .then((keys) => {
+  const clearConsumerScopedCaches = useCallback(async () => {
+    clearAllComplaintMemoryCaches();
+    clearConsumerUpdateHeadsMemory();
+    clearReportStatusMarkers();
+    setPushNotificationScope(null);
+    await Promise.allSettled([
+      clearPendingNotificationResponse(),
+      AsyncStorage.getAllKeys().then((keys) => {
         const scoped = keys.filter(
           (key) =>
             key.startsWith("report_list_cache_v1:") ||
@@ -170,8 +208,8 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
             key.startsWith("report_autosave_draft_v1:"),
         );
         if (scoped.length) return AsyncStorage.multiRemove(scoped);
-      })
-      .catch(() => undefined);
+      }),
+    ]);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -190,7 +228,7 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
     await clearAuthToken();
     if (tokenRevision + 1 !== getAuthTokenRevision()) return;
     await clearCachedSession();
-    clearConsumerScopedCaches();
+    await clearConsumerScopedCaches();
     if (tokenRevision + 1 !== getAuthTokenRevision()) return;
     setSession(null);
   }, [clearConsumerScopedCaches]);
@@ -204,8 +242,7 @@ export function AuthSessionProvider({ children }: PropsWithChildren) {
       // Any authenticated endpoint can discover that this device was replaced.
       // Clear local state immediately so protected screens fall back to sign-in.
       authGeneration.current += 1;
-      void clearCachedSession();
-      clearConsumerScopedCaches();
+      void Promise.allSettled([clearCachedSession(), clearConsumerScopedCaches()]);
       setSession(null);
       setIsLoading(false);
     });

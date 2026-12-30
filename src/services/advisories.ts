@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { apiRequest } from "@/services/api";
+import { apiRequest, getAuthTokenRevision } from "@/services/api";
 import { claimRefresh } from "@/utils/refresh-cooldown";
 import { normalizeHumanReference } from "@/utils/human-reference";
 import { normalizeReminderOccurrences, type ReminderOccurrence } from "@/features/advisories/reminder-contract";
@@ -142,7 +142,7 @@ async function readCache(scope: AdvisoryScope, limit: number, allowStale = false
     return {
       ...value,
       advisories: currentAdvisories.slice(0, limit),
-      isStale: allowStale && age > cacheTtlMs,
+      isStale: (allowStale && age > cacheTtlMs) || currentAdvisories.length < value.advisories.length,
     };
   } catch {
     return null;
@@ -189,6 +189,7 @@ export async function fetchActiveAdvisories(options: {
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
 
+  const startTokenRevision = options.publicOnly ? null : getAuthTokenRevision();
   const request = apiRequest<MobileAdvisoryPage>(
     `${options.publicOnly ? "/api/mobile/public/advisories" : "/api/mobile/advisories"}?${params.toString()}`,
     {},
@@ -196,7 +197,9 @@ export async function fetchActiveAdvisories(options: {
   )
     .then(async (response) => {
       const normalized = normalizeMobileAdvisoryPage(response);
-      if (!cursor) await writeCache(scope, limit, normalized);
+      if (!cursor && (startTokenRevision === null || getAuthTokenRevision() === startTokenRevision)) {
+        await writeCache(scope, limit, normalized);
+      }
       return normalized;
     })
     .catch(async (error) => {

@@ -10,6 +10,7 @@ import { Button } from "@/components/panelui/button";
 import { Text } from "@/components/panelui/text";
 import { Label } from "@/components/panelui/label";
 import { useAppColors } from "@/hooks/use-app-colors";
+import { useLocale } from "@/i18n/locale-context";
 import {
   reportPeriodLabels, reportPeriodRange, validDateRange, manilaDateKey,
   dateRangeWithinBounds, reportPickerDate, reportPickerDateKey,
@@ -21,6 +22,7 @@ function dateLabel(value: string) {
     : "Choose date";
 }
 export default function ReportPeriodScreen() {
+  const { locale, t } = useLocale();
   const router = useRouter();
   const params = useLocalSearchParams<{ period?: string; start?: string; end?: string }>();
   const today = manilaDateKey(new Date()), first = "2026-01-01";
@@ -36,14 +38,14 @@ export default function ReportPeriodScreen() {
   const selected = validDateRange(start, start) ? { from: reportPickerDate(start), ...(validDateRange(end, end) ? { to: reportPickerDate(end) } : {}) } : undefined;
   const selectionLabel = selected ? dateLabel(start) + (end ? " – " + dateLabel(end) : " – choose an end date") : "Choose start and end dates";
   return (
-    <ReportPage title="Reporting period" footer={
+    <ReportPage title={t("report.reportingPeriod")} footer={
       <Button fullWidth disabled={period === "custom" && !rangeValid} onPress={() => router.dismissTo({
         pathname: "/reports", params: { period, start: period === "custom" ? start : "", end: period === "custom" ? end : "" },
-      })}>Apply period</Button>
+      })}>{locale === "en" ? "Apply period" : t("common.apply")}</Button>
     }>
       <Text muted size="sm">Choose the period for your report summary.</Text>
       <Text size="xs" weight="medium" accessibilityLiveRegion="polite">Selected: {reportPeriodLabels[period as keyof typeof reportPeriodLabels]}</Text>
-      <RadioGroup variant="card" value={period} onValueChange={setPeriod} accessibilityLabel="Reporting period">
+      <RadioGroup variant="card" value={period} onValueChange={setPeriod} accessibilityLabel={t("report.reportingPeriod")}>
         {Object.entries(reportPeriodLabels).map(([value, label]) => {
           const range = reportPeriodRange(value);
           return <RadioGroup.Item key={value} value={value} label={label}

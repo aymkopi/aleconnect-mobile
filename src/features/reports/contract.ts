@@ -114,8 +114,9 @@ export function validateReportForm(
     (item) => item.code === form.barangayPsgc,
   );
 
-  if (!category) errors.categoryId = "Select a report category.";
-  if (!type || type.categoryId !== category?.id) {
+  if (!category) {
+    errors.categoryId = "Select a report category.";
+  } else if (!type || type.categoryId !== category.id) {
     errors.typeId = "Select a report type.";
   }
   if (!form.accountNumber.trim()) {

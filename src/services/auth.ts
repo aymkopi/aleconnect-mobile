@@ -27,8 +27,21 @@ const loginRateLimitMaxAttempts = 10; //MAXIMUM NUMBER OF LOGIN ATTEMPTS ALLOWED
 const loginRateLimitWindowMs = 5 * 60 * 1000; //RATE LIMIT WINDOW IN MILLISECONDS (5 MINUTES)
 const loginRateLimitKeyPrefix = "login_attempts_v1";
 
+function hashRateLimitKey(value: string): string {
+  // Pure JS FNV-1a 64-bit-ish pair so raw account numbers/emails are never stored in AsyncStorage keys.
+  const normalized = value.trim().toLowerCase();
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < normalized.length; i += 1) {
+    const code = normalized.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 0x01000193);
+    h2 = Math.imul(h2 ^ code, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
 function getRateLimitKey(accountNumber: string): string {
-  return `${loginRateLimitKeyPrefix}:${encodeURIComponent(accountNumber)}`;
+  return `${loginRateLimitKeyPrefix}:${hashRateLimitKey(accountNumber)}`;
 }
 
 function pruneOldAttempts(attempts: number[], nowMs: number): number[] {
@@ -182,14 +195,27 @@ export async function signInWithEmail(
     throw new Error("Email and password are required.");
   }
 
-  const login = await apiRequest<ConsumerLoginResponse>(
-    "/api/auth/sign-in/username",
-    {
-      method: "POST",
-      body: JSON.stringify({ mode: "email", email: normalizedEmail, password }),
-    },
-    { authToken: null },
-  );
+  const rateKey = `email:${normalizedEmail}`;
+  await assertRateLimit(rateKey);
+
+  let login: ConsumerLoginResponse;
+  try {
+    login = await apiRequest<ConsumerLoginResponse>(
+      "/api/auth/sign-in/username",
+      {
+        method: "POST",
+        body: JSON.stringify({ mode: "email", email: normalizedEmail, password }),
+      },
+      { authToken: null },
+    );
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status !== 401) {
+      throw error;
+    }
+
+    await registerFailedAttempt(rateKey);
+    throw new Error("Invalid email or password.");
+  }
   if (login.user.role !== "consumer") {
     throw new Error("This app only supports consumer accounts.");
   }
@@ -198,6 +224,7 @@ export async function signInWithEmail(
     expectedRevision: tokenRevision,
     isCurrent,
   });
+  await clearAttempts(rateKey);
   return login;
 }
 

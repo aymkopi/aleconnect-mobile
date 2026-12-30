@@ -62,7 +62,7 @@ export function StaticLocationMap({
       accessibilityRole="image"
       accessibilityLabel={`Map showing ${label}${fixture ? ", visual fixture" : ""}`}
       pointerEvents="none"
-      className="rounded-xl overflow-hidden bg-muted"
+      className="rounded-lg overflow-hidden bg-muted"
       style={{ height }}
     >
       {Platform.OS === "web" && !failed ? (

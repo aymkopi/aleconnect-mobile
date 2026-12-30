@@ -20,6 +20,26 @@ export const defaultBrowseFilters: BrowseFilters = {
   end: "",
   sort: "newest",
 };
+export function parseMultiFilter(value: string | null | undefined): string[] {
+  if (!value || value === "all") return [];
+  return [...new Set(value.split(",").map((part) => part.trim()).filter((part) => part && part !== "all"))];
+}
+export function toggleMultiFilter(current: string, value: string): string {
+  if (value === "all") return "all";
+  const selected = new Set(parseMultiFilter(current));
+  if (selected.has(value)) selected.delete(value);
+  else selected.add(value);
+  return selected.size ? [...selected].join(",") : "all";
+}
+export function removeMultiFilterValue(current: string, value: string): string {
+  const next = parseMultiFilter(current).filter((item) => item !== value);
+  return next.length ? next.join(",") : "all";
+}
+function matchesMultiFilter(filterValue: string, itemValue: string | null | undefined): boolean {
+  const selected = parseMultiFilter(filterValue);
+  if (selected.length === 0) return true;
+  return itemValue != null && selected.includes(itemValue);
+}
 export function compareFixtureReports(a: Report, b: Report, sort: ComplaintReportSort) {
   if (sort === "status") return (a.status ?? "").localeCompare(b.status ?? "");
   const timestamp = (row: Report) =>
@@ -130,14 +150,11 @@ export function filterBrowseReports(
       ? filters
       : reportPeriodRange(filters.period, now);
   return rows.filter((row) => {
-    if (filters.account !== "all" && row.serviceAccountId !== filters.account)
+    if (!matchesMultiFilter(filters.account, row.serviceAccountId))
       return false;
-    if (
-      filters.status !== "all" &&
-      (row.status ?? "pending") !== filters.status
-    )
+    if (!matchesMultiFilter(filters.status, row.status ?? "pending"))
       return false;
-    if (filters.type !== "all" && row.typeId !== filters.type) return false;
+    if (!matchesMultiFilter(filters.type, row.typeId)) return false;
     if (filters.period === "all") return true;
     const instant = parseApiInstant(row.createdAt);
     if (!instant) return false;

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
+import { translate } from '../src/i18n/messages.ts';
 const read = path => readFile(new URL('../'+path, import.meta.url), 'utf8');
 async function load(path, mocks) {
  const exports = {};
@@ -65,7 +66,7 @@ test('guest gate clears for auth recovery and protects a direct appearance URL',
 });
 test('global service search uses guest gating, public previews and external contact handling',async()=>{
   const calls=[];
-  const module=await load('src/features/services/search-screen.tsx',{'react':{...react,useState:()=>['Appearance',()=>{}],useEffect:()=>{}},'react-native':{View:'View'},'expo-router':{useRouter:()=>({push:(...args)=>calls.push(['push',...args])}),useLocalSearchParams:()=>({})},'@/context/guest-access-context':{useGuestAccess:()=>({openFeature:(...args)=>calls.push(['gate',...args])})},'@/hooks/use-auth-session':{useAuthSession:()=>({session:null})},'@/hooks/use-consumer-account':{useConsumerAccount:()=>({})},'@/context/visual-preview-context':{useVisualPreview:()=>({fixtures:false,publicFixtures:true})},'@/hooks/use-scoped-read':{useScopedRead:()=>({})},'@/features/main-fixtures':{fixtureHotlines:[]},'./catalog':{searchServices:()=>[{id:'appearance',title:'Appearance',route:'/profile?appearance=1'},{id:'website',title:'Website',route:'https://web.alecoinc.com.ph/'}]},'./service-row':{ServiceRow:'ServiceRow'},'@/features/hotlines/contact-card':{openContact:url=>calls.push(['external',url])}});
+  const module=await load('src/features/services/search-screen.tsx',{'@/i18n/locale-context':{useLocale:()=>({locale:'en',setLocale:async()=>{},t:key=>translate('en',key)})},'react':{...react,useState:()=>['Appearance',()=>{}],useEffect:()=>{}},'react-native':{View:'View'},'expo-router':{useRouter:()=>({push:(...args)=>calls.push(['push',...args])}),useLocalSearchParams:()=>({})},'@/context/guest-access-context':{useGuestAccess:()=>({openFeature:(...args)=>calls.push(['gate',...args])})},'@/hooks/use-auth-session':{useAuthSession:()=>({session:null})},'@/hooks/use-consumer-account':{useConsumerAccount:()=>({})},'@/context/visual-preview-context':{useVisualPreview:()=>({fixtures:false,publicFixtures:true})},'@/hooks/use-scoped-read':{useScopedRead:()=>({})},'@/features/main-fixtures':{fixtureHotlines:[]},'./catalog':{searchServices:()=>[{id:'appearance',title:'Appearance',route:'/profile?appearance=1'},{id:'website',title:'Website',route:'https://web.alecoinc.com.ph/'}]},'./service-row':{ServiceRow:'ServiceRow'},'@/features/hotlines/contact-card':{openContact:url=>calls.push(['external',url])}});
   const tree=module.default(), rows=[];
   const walk=node=>{if(node?.type==='ServiceRow')rows.push(node);for(const child of node?.props?.children?.flat(Infinity)??[])walk(child);};walk(tree);
   rows.find(row=>row.props.title==='Appearance').props.onPress();rows.find(row=>row.props.title==='Website').props.onPress();rows.find(row=>row.props.title==='Sign in to search your reports').props.onPress();

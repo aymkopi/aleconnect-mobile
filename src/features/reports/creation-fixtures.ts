@@ -26,7 +26,6 @@ const titles = [
   "Temp. Lighting",
   "Transformer Check-up",
   "Others",
-  "Verified Complaints",
 ];
 export const creationFixtureMeta: ComplaintMeta = {
   categories: titles.map((title, index) => ({

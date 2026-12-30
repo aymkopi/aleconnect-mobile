@@ -18,6 +18,7 @@ import { useIsFocused } from "expo-router/react-navigation";
 import { LocateFixed, MapPin, Minus, Plus, Search } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Platform, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadMapLibreModule,
   loadNativeMapStyle,
@@ -71,6 +72,8 @@ function ActiveReportLocationPicker({
   fixture = false,
 }: ReportLocationPickerProps) {
   const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  const [bottomCardHeight, setBottomCardHeight] = useState(148);
   const [mapStyle, setMapStyle] = useState("");
   const [module, setModule] = useState<MapLibreModule | null>(null),
     [coordinates, setCoordinates] = useState(
@@ -648,18 +651,21 @@ function ActiveReportLocationPicker({
               >
                 Search within Albay
               </Button>
-              <View className="rounded-xl bg-card p-3 gap-1">
+              <View className="rounded-lg bg-card p-3 gap-1">
                 <Text size="sm">Move the map to position the pin.</Text>
                 <Text size="xs" muted>
                   Pinch to zoom. Your draft is kept when you go back.
                 </Text>
               </View>
             </View>
-            <View className="absolute right-4 top-1/2 gap-2">
+            <View
+              className="absolute right-4 gap-2"
+              style={{ bottom: Math.max(insets.bottom, 16) + 12 + bottomCardHeight + 12 }}
+            >
               <Button
                 size="icon"
                 variant="secondary"
-                className="bg-card rounded-xl"
+                className="bg-card rounded-lg"
                 accessibilityLabel="Use current location"
                 loading={locating}
                 onPress={() => void locate()}
@@ -669,7 +675,7 @@ function ActiveReportLocationPicker({
               <Button
                 size="icon"
                 variant="secondary"
-                className="bg-card rounded-xl"
+                className="bg-card rounded-lg"
                 accessibilityLabel="Zoom in"
                 onPress={() => {
                   zoom.current = Math.min(
@@ -687,7 +693,7 @@ function ActiveReportLocationPicker({
               <Button
                 size="icon"
                 variant="secondary"
-                className="bg-card rounded-xl"
+                className="bg-card rounded-lg"
                 accessibilityLabel="Zoom out"
                 onPress={() => {
                   zoom.current = Math.max(
@@ -703,7 +709,11 @@ function ActiveReportLocationPicker({
                 <Minus size={20} color={foreground} />
               </Button>
             </View>
-            <View className="absolute inset-x-4 bottom-8 rounded-xl bg-card p-4 gap-2">
+            <View
+              onLayout={(event) => setBottomCardHeight(Math.ceil(event.nativeEvent.layout.height))}
+              className="absolute inset-x-4 rounded-lg bg-card p-4 gap-2"
+              style={{ bottom: Math.max(insets.bottom, 16) + 12 }}
+            >
               <View
                 className="flex-row items-center justify-between"
                 style={{ minHeight: 20 }}

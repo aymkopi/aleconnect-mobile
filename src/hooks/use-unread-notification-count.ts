@@ -22,7 +22,7 @@ export function useUnreadNotificationCount() {
         return;
       }
 
-      const load = () => {
+      const load = (force = false) => {
         if (loading) { pending = true; return; }
         loading = true;
         void fetchNotifications({
@@ -30,7 +30,7 @@ export function useUnreadNotificationCount() {
           sessionId: session.session.id,
           identityUserId: accountContext?.identityUserId,
           accessRevision: accountContext?.accessRevision,
-          force: true,
+          force,
           isCurrent: () => isActive,
         })
         .then((response) => {
@@ -40,11 +40,11 @@ export function useUnreadNotificationCount() {
           // Keep the last accepted count during transient network failures.
         }).finally(() => {
           loading = false;
-          if (isActive && pending) { pending = false; load(); }
+          if (isActive && pending) { pending = false; load(true); }
         });
       };
-      load();
-      const unsubscribe = subscribeNotificationsChanged(load);
+      load(false);
+      const unsubscribe = subscribeNotificationsChanged(() => load(true));
 
       return () => {
         isActive = false;

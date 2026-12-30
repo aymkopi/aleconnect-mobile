@@ -175,6 +175,7 @@ async function performRequest<T>(
   timeoutMs: number,
   requestId: string,
   phase: RequestPhase,
+  idempotent = false,
 ): Promise<T> {
   if (init.signal?.aborted) throw new ApiRequestError("Request cancelled.", undefined, requestId, phase, false);
   const headers = new Headers(init.headers);
@@ -242,7 +243,7 @@ async function performRequest<T>(
       response.status,
       requestId,
       phase,
-      shouldRetryHttpRequest("GET", response.status, false),
+      shouldRetryHttpRequest(init.method ?? "GET", response.status, false, idempotent),
       typeof body?.code === "string" ? body.code : undefined,
       Number.isFinite(Number(response.headers.get('Retry-After')??body?.retryAfterSeconds)) ? Number(response.headers.get('Retry-After')??body?.retryAfterSeconds) : undefined,
     );
@@ -278,6 +279,7 @@ export async function apiRequest<T>(
         options.timeoutMs ?? defaultRequestTimeoutMs,
         requestId,
         phase,
+        Boolean(options.idempotent),
       );
     } catch (error) {
       const status =

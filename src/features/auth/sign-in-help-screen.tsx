@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronRight, FileText } from "lucide-react-native";
+import { ChevronRight, Compass, KeyRound, Phone } from "lucide-react-native";
 import { Button } from "@/components/panelui/button";
 import { Text } from "@/components/panelui/text";
 import { ReportPage } from "@/features/reports/components/report-page";
 import { useAppColors } from "@/hooks/use-app-colors";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { useLocale } from "@/i18n/locale-context";
 import { useProfileBackGuard } from "@/features/profile/profile-ui";
 import { signInIntent } from "./auth-state";
 
@@ -17,6 +18,7 @@ export default function SignInHelpScreen() {
   const intent = signInIntent(params), router = useRouter();
   const linkingParams = intent.linking ? { linking: "1" } : {};
   const { session, signOut } = useAuthSession();
+  const { t } = useLocale();
   const [primary] = useAppColors(["primary"]);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const mounted = useRef(true), leaving = useRef(false);
@@ -53,22 +55,22 @@ export default function SignInHelpScreen() {
   }
   const allowLeave = useProfileBackGuard(busy, back);
   const actions = [
-    { key: "contact", title: "Contact ALECO", description: "Choose an official contact" },
-    { key: "method", title: "Use another sign-in method", description: "Account number or email" },
-    { key: "guest", title: "Explore as a guest", description: "Public updates and hotlines" },
+    { key: "contact", title: t("auth.contactAleco"), description: "Choose an official contact", Icon: Phone },
+    { key: "method", title: "Use another sign-in method", description: "Account number or email", Icon: KeyRound },
+    { key: "guest", title: t("auth.exploreGuest"), description: "Public updates and hotlines", Icon: Compass },
   ] as const;
-  return <ReportPage title="Sign-in help" onBack={back}
-    footer={<Button loading={busy} disabled={busy} onPress={() => void go("contact")} style={{ minHeight: 48 }} accessibilityLabel="Contact ALECO"><Text size="sm" weight="semibold" className="text-primary-foreground">Contact ALECO</Text></Button>}>
+  return <ReportPage title={t("auth.helpTitle")} onBack={back}
+    footer={<Button variant="outline" disabled={busy} onPress={back} style={{ minHeight: 48 }} accessibilityLabel={t("auth.backToSignIn")}><Text size="sm" weight="semibold">{t("auth.backToSignIn")}</Text></Button>}>
     <Text accessibilityRole="header" style={{ fontFamily: "PlusJakartaSans_600SemiBold", fontSize: 18, lineHeight: 26 }}>Let’s get you back in</Text>
     <Text muted size="sm" style={{ lineHeight: 23 }}>For password recovery or an unverified sign-in email, contact ALECO. Have your account number ready.</Text>
     {session?.user.mustChangePassword ? <Text size="sm" muted>Choosing a help option signs you out. Your account still requires a password change when you return.</Text> : null}
-    {actions.map((action) => <Pressable key={action.key} accessibilityRole="button"
-      accessibilityLabel={action.title} accessibilityState={{ disabled: busy }} disabled={busy}
-      onPress={() => void go(action.key)}
-      className="flex-row items-center gap-3 rounded-xl bg-card p-3"
+    {actions.map(({ key, title, description, Icon }) => <Pressable key={key} accessibilityRole="button"
+      accessibilityLabel={title} accessibilityState={{ disabled: busy }} disabled={busy}
+      onPress={() => void go(key)}
+      className="flex-row items-center gap-3 rounded-lg bg-card p-3"
       style={{ minHeight: 64 }}>
-      <View className="items-center justify-center rounded-xl bg-primary/5" style={{ width: 32, height: 32 }}><FileText size={20} color={primary} /></View>
-      <View className="flex-1 gap-0.5"><Text size="sm" weight="semibold">{action.title}</Text><Text size="xs" muted>{action.description}</Text></View>
+      <View className="items-center justify-center rounded-lg bg-accent" style={{ width: 36, height: 36 }}><Icon size={18} color={primary} /></View>
+      <View className="flex-1 gap-0.5"><Text size="sm" weight="semibold">{title}</Text><Text size="xs" muted>{description}</Text></View>
       <ChevronRight size={16} color={primary} />
     </Pressable>)}
     {error ? <Text accessibilityRole="alert" className="text-destructive" size="sm">{error}</Text> : null}

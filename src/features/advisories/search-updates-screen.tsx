@@ -10,10 +10,12 @@ import { Button } from "@/components/panelui/button";
 import { EmptyState } from "@/components/panelui/empty-state";
 import { DataState, DataNotice } from "@/components/data-state";
 import { Search } from "lucide-react-native";
+import { useLocale } from "@/i18n/locale-context";
 import { PublisherCard } from "./publisher-card";
 import { useUpdateFeed } from "./use-update-feed";
 import { matchesUpdate, updateRoute } from "./presentation";
 export default function SearchUpdatesScreen() {
+  const { t } = useLocale();
   const params = useLocalSearchParams<{ q?: string }>(),
     router = useRouter(),
     feed = useUpdateFeed();
@@ -29,7 +31,7 @@ export default function SearchUpdatesScreen() {
     router.canGoBack() ? router.back() : router.replace("/advisories");
   return (
     <ReportPage
-      title="Search updates"
+      title={t("advisories.searchUpdatesTitle")}
       onBack={back}
       footer={
         <>
@@ -40,18 +42,17 @@ export default function SearchUpdatesScreen() {
             disabled={!query}
             onPress={() => setQuery("")}
           >
-            Clear search
+            {t("search.clearSearch")}
           </Button>
         </>
       }
     >
       <Field>
-        <Field.Label>Search updates</Field.Label>
+        <Field.Label>{t("advisories.searchUpdatesTitle")}</Field.Label>
         <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder="Topic, area or control number"
-          isClearable={false}
+          placeholder={t("advisories.searchUpdatesPlaceholder")}
         />
         <Field.Description>
           Search loaded advisories and posts. Load older updates to search
@@ -67,14 +68,14 @@ export default function SearchUpdatesScreen() {
       >
         <Tabs.List scrollable={scrollTabs} className="min-h-12 gap-1 items-center">
           {[
-            ["all", "All"],
-            ["advisories", "Advisories"],
-            ["feed", "ALECO feed"],
+            ["all", t("advisories.tabAll")],
+            ["advisories", t("advisories.tabAdvisories")],
+            ["feed", t("advisories.tabFeed")],
           ].map(([value, label]) => (
             <Tabs.Trigger
               key={value}
               value={value}
-              className={compactTabs ? "min-h-8 py-1 px-1" : "min-h-8 py-1 px-3"}
+              className={compactTabs ? "min-h-10 py-1.5 px-2" : "min-h-10 py-1.5 px-3"}
             >
               {label}
             </Tabs.Trigger>
@@ -82,7 +83,7 @@ export default function SearchUpdatesScreen() {
         </Tabs.List>
       </Tabs>
       {feed.authLoading || (feed.busy && !feed.data && !feed.fixtures) ? (
-        <DataState loading loadingLayout="advisory" title="Searching ALECO updates" />
+        <DataState loading loadingLayout="advisory" title={t("home.loadingUpdates")} />
       ) : feed.signIn ? (
         <EmptyState variant="card">
           <EmptyState.Title>Sign in to search your updates</EmptyState.Title>
@@ -90,16 +91,16 @@ export default function SearchUpdatesScreen() {
             View advisories for the service accounts you can access.
           </EmptyState.Description>
           <EmptyState.Content>
-            <Button onPress={() => router.push({ pathname: "/sign-in", params: { returnTo: "/advisories" } })}>Sign in</Button>
+            <Button onPress={() => router.push({ pathname: "/sign-in", params: { returnTo: "/advisories" } })}>{t("auth.welcomeSignIn")}</Button>
           </EmptyState.Content>
         </EmptyState>
       ) : feed.error && !feed.data ? (
-        <DataState title="Updates couldn’t load" description="Reconnect and retry. Your search is kept in place." actionLabel="Try again" busy={feed.busy} onAction={() => void feed.reload(true)} />
+        <DataState title={t("home.updatesFailed")} description={t("home.updatesFailedBody")} actionLabel={t("common.retry")} busy={feed.busy} onAction={() => void feed.reload(true)} />
       ) : (
         <>
-          {feed.data && (feed.data.isStale || feed.error && feed.errorSource !== "more") ? <DataNotice title={feed.error ? "Could not refresh updates" : "Showing saved updates"} description="Your loaded updates are still available. Connect and refresh for the latest notices." actionLabel="Refresh updates" busy={feed.busy} onAction={() => void feed.reload(true)} /> : null}
+          {feed.data && (feed.data.isStale || feed.error && feed.errorSource !== "more") ? <DataNotice title={feed.error ? "Could not refresh updates" : "Showing saved updates"} description="Your loaded updates are still available. Connect and refresh for the latest notices." actionLabel={t("common.refresh")} busy={feed.busy} onAction={() => void feed.reload(true)} /> : null}
           <Text weight="semibold" style={{ fontSize: 18, lineHeight: 26 }}>
-            Matching updates
+            {t("advisories.recentUpdates")}
           </Text>
           {items.length ? (
             items.map((item) => (
@@ -110,17 +111,17 @@ export default function SearchUpdatesScreen() {
               />
             ))
           ) : (
-            <DataState icon={Search} title="No matching updates" description={feed.data?.nextCursor ? "There may be matches in earlier pages. Load older updates to keep searching." : "Try another topic or area, or choose a different tab. Use Clear search below to remove the search text."} />
+            <DataState icon={Search} title={t("advisories.noMatches")} description={feed.data?.nextCursor ? "There may be matches in earlier pages. Load older updates to keep searching." : t("advisories.noMatchesBody")} />
           )}
           {feed.error && feed.errorSource === "more" ? <DataNotice title="Earlier updates couldn’t load" description="The updates above are still available. Retry without losing your place." /> : null}
-          {feed.data?.nextCursor && !feed.data.isStale ? <Button variant="outline" loading={feed.busy} onPress={() => void feed.loadMore()}>{feed.errorSource === "more" ? "Retry earlier updates" : "Load older updates"}</Button> : null}
+          {feed.data?.nextCursor && !feed.data.isStale ? <Button variant="outline" loading={feed.busy} onPress={() => void feed.loadMore()}>{feed.errorSource === "more" ? t("common.retry") : t("common.loadMore")}</Button> : null}
           {!feed.fixtures ? (
             <Button
               variant="ghost"
               loading={feed.busy}
               onPress={() => void feed.reload(true)}
             >
-              Refresh updates
+              {t("common.refresh")}
             </Button>
           ) : null}
         </>

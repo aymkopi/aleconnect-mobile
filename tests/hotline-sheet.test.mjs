@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import { manualRefreshHarness } from "./manual-refresh-harness.mjs";
+import { translate } from "../src/i18n/messages.ts";
 
 test("Hotline categories use one auto-sized searchable sheet without an ALECO launcher", async () => {
   const slots = [];
@@ -65,10 +66,14 @@ test("Hotline categories use one auto-sized searchable sheet without an ALECO la
           jsxs: (type, props) => ({ type, props }),
         },
         "react-native": {
+          Pressable: "Pressable",
           View: "View",
           ScrollView: "ScrollView",
           RefreshControl: "RefreshControl",
           useWindowDimensions: () => ({ width: 402 }),
+        },
+        "@/components/brand-icons": {
+          resolveHotlineCategoryIcon: () => "Icon",
         },
         "expo-router": { useRouter: () => ({ push: () => {} }) },
         "react-native-safe-area-context": {
@@ -76,6 +81,13 @@ test("Hotline categories use one auto-sized searchable sheet without an ALECO la
         },
         "@/hooks/use-auth-session": {
           useAuthSession: () => ({ session: null }),
+        },
+        "@/i18n/locale-context": {
+          useLocale: () => ({
+            locale: "en",
+            setLocale: async () => {},
+            t: (key) => translate("en", key),
+          }),
         },
         "@/context/guest-access-context": { useGuestAccess: () => ({ guest: false, requestSignIn: () => {} }) },
         "@/context/visual-preview-context": {
@@ -112,7 +124,7 @@ test("Hotline categories use one auto-sized searchable sheet without an ALECO la
   assert.equal(pull.props.refreshing, false);
   await assert.doesNotReject(pull.props.onRefresh(), "fixture pulls must not call the live loader");
   assert.ok(!nodes.some(n => n.type === "ContactCard" && n.props.onViewContacts));
-  nodes.find(n => n.type === "Button" && n.props.children === "Fire").props.onPress();
+  nodes.find(n => n.type === "Pressable" && n.props.accessibilityLabel === "Fire").props.onPress();
   nodes = render();
   assert.equal(nodes.filter((n) => n.type === Sheet && n.props.open).length, 1);
   assert.ok(nodes.some((n) => n.props?.children === "Fire"));
@@ -139,7 +151,7 @@ test("Hotline categories use one auto-sized searchable sheet without an ALECO la
   nodes.find((n) => n.type === Sheet && n.props.open).props.onOpenChange(false);
   nodes = render();
   assert.equal(nodes.filter((n) => n.type === Sheet && n.props.open).length, 0);
-  nodes.find(n => n.type === "Button" && n.props.children === "Fire").props.onPress();
+  nodes.find(n => n.type === "Pressable" && n.props.accessibilityLabel === "Fire").props.onPress();
   assert.equal(
     render().find(
       (n) =>

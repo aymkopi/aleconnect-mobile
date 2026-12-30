@@ -8,7 +8,7 @@ import { uploadEvidenceToR2 } from "@/services/reports";
 import { createConsumerUpdateUploads, sendConsumerUpdate, fetchConsumerUpdateReceipt } from "./consumer-updates";
 import { normalizeConsumerIdentity } from "@/features/accounts/contract";
 import { createConsumerUpdateId, type ConsumerUpdatePayload } from "@/features/reports/consumer-updates-contract";
-import { consumerUpdateScopeCurrent, runQueuedConsumerUpdate, recoverQueuedConsumerReceipt, parseConsumerWorkQueue, isOutageAcknowledgement, type ConsumerUpdateScope, type QueuedConsumerUpdate, type QueuedConsumerWork, type QueuedOutageAcknowledgement } from "./consumer-update-queue-core";
+import { consumerUpdateReceiptIsUncertain, consumerUpdateScopeCurrent, runQueuedConsumerUpdate, recoverQueuedConsumerReceipt, parseConsumerWorkQueueWithQuarantine, isOutageAcknowledgement, type ConsumerUpdateScope, type QueuedConsumerUpdate, type QueuedConsumerWork, type QueuedOutageAcknowledgement } from "./consumer-update-queue-core";
 import { sendOutageAcknowledgement } from "./service-status";
 import type { OutageItem } from "@/features/home/service-status-contract";
 import { PANELUI_PREVIEW } from "@/constants/panelui-preview";
@@ -16,6 +16,7 @@ import {cacheConsumerUpdateReceipt} from './consumer-updates-cache';
 
 export type { ConsumerUpdateScope, QueuedConsumerUpdate, QueuedOutageAcknowledgement } from "./consumer-update-queue-core";
 const storageKey = "consumer_report_updates_v1";
+const quarantineStorageKey = "consumer_report_updates_quarantine_v1";
 const mutate = createKeyedSerialExecutor();
 const syncs = createPromiseRegistry<string, QueuedConsumerUpdate[]>();
 const listeners = new Set<() => void>();
@@ -23,7 +24,18 @@ const uuid = UUID_PATTERN;
 async function readQueue(): Promise<QueuedConsumerWork[]> {
   const raw = await AsyncStorage.getItem(storageKey);
   if (!raw) return [];
-  return parseConsumerWorkQueue(raw);
+  const { items, quarantined } = parseConsumerWorkQueueWithQuarantine(raw);
+  if (quarantined.length > 0) {
+    // Preserve unreadable rows in a separate diagnostic bucket instead of
+    // bricking every valid saved follow-up or acknowledgement on the device.
+    try {
+      const existingRaw = await AsyncStorage.getItem(quarantineStorageKey);
+      const existing = existingRaw ? JSON.parse(existingRaw) : [];
+      const merged = [...(Array.isArray(existing) ? existing : []), ...quarantined].slice(-50);
+      await AsyncStorage.setItem(quarantineStorageKey, JSON.stringify(merged));
+    } catch { /* Never drop valid queue entries because quarantine logging failed. */ }
+  }
+  return items;
 }
 async function changeQueue(change: (rows: QueuedConsumerWork[]) => QueuedConsumerWork[]) {
   return mutate(storageKey, async () => { const next = change(await readQueue()); await AsyncStorage.setItem(storageKey, JSON.stringify(next)); listeners.forEach(listener => listener()); return next; });
@@ -104,7 +116,7 @@ export async function recoverConsumerUpdateReceipt(id: string, scope: ConsumerUp
 export async function discardConsumerUpdate(id: string, scope: ConsumerUpdateScope) {
   await changeQueue(rows => {
     const row = rows.find(value => value.id === id);
-    if (!row || row.principalId !== scope.principalId || row.identityUserId !== scope.identityUserId || !scope.authorizedServiceAccountIds.includes(row.serviceAccountId) || row.status === "sending") throw new Error("This update cannot be discarded while sending or under another account.");
+    if (!row || row.principalId !== scope.principalId || row.identityUserId !== scope.identityUserId || !scope.authorizedServiceAccountIds.includes(row.serviceAccountId) || row.status === "sending" || consumerUpdateReceiptIsUncertain(row)) throw new Error("Check this submission's status before removing it. Your saved details are kept safe.");
     return rows.filter(value => value.id !== id);
   });
   deleteReportEvidence(`consumer-update-${id}`);
@@ -121,19 +133,41 @@ export async function syncConsumerUpdateQueue() {
     const scope = { ...identity, principalId: session.user.id };
     if (await getAuthToken() !== token) return listConsumerUpdates(scope);
     for (const item of await listConsumerWork(scope)) {
+      if (item.status === "sent" && item.evidence.length) {
+        try { deleteReportEvidence(`consumer-update-${item.id}`); await persist({ ...item, evidence: [], pendingUpload: null }); } catch { /* Receipt remains durable; retry cleanup later. */ }
+        continue;
+      }
       if (isOutageAcknowledgement(item) ? identity.capabilities.outageAcknowledgements !== true : identity.capabilities.reportUpdates !== true) continue;
-      if (item.status === "draft" || item.status === "needs_attention" || item.status === "sent" && !item.evidence.length || item.status === "failed" && item.nextAttemptAt > Date.now()) continue;
-      await runQueuedConsumerUpdate(item, scope, {
+      if (item.status === "draft" || item.status === "needs_attention" || item.status === "sent" || item.status === "failed" && item.nextAttemptAt > Date.now()) continue;
+      const result = await runQueuedConsumerUpdate(item, scope, {
         persist,
         send: async (value, prepared) => {
           if (await getAuthToken() !== token) throw new ApiRequestError("Your sign-in changed. The saved update is kept.", 409, undefined, "final submit", false, "STALE_ACCESS_REVISION");
           if (isOutageAcknowledgement(value)) return sendOutageAcknowledgement(value, token);
           let sending = value;
           if (sending.evidence.length && !sending.imageKeys.length) {
-            const upload = await createConsumerUpdateUploads(sending, token);
-            if (upload.uploads.length !== sending.evidence.length || !uuid.test(upload.draftId)) throw new Error("The photo upload could not be prepared. Try again.");
-            for (let index = 0; index < upload.uploads.length; index++) await uploadEvidenceToR2(upload.uploads[index].uploadUrl, await readEvidencePhoto(sending.evidence[index].uri));
-            const next = { imageKeys: upload.uploads.map(item => item.key), draftIds: [upload.draftId] };
+            let uploadState = sending.pendingUpload && sending.pendingUpload.uploads.length === sending.evidence.length
+              ? sending.pendingUpload
+              : null;
+            if (!uploadState) {
+              const upload = await createConsumerUpdateUploads(sending, token);
+              if (upload.uploads.length !== sending.evidence.length || !uuid.test(upload.draftId)) throw new Error("The photo upload could not be prepared. Try again.");
+              uploadState = { draftId: upload.draftId, uploads: upload.uploads.map(entry => ({ ...entry, uploaded: false })) };
+              await prepared({ pendingUpload: uploadState });
+              sending = { ...sending, pendingUpload: uploadState };
+            }
+            for (let index = 0; index < uploadState.uploads.length; index++) {
+              const entry = uploadState.uploads[index];
+              if (entry.uploaded) continue;
+              await uploadEvidenceToR2(entry.uploadUrl, await readEvidencePhoto(sending.evidence[index].uri));
+              uploadState = {
+                draftId: uploadState.draftId,
+                uploads: uploadState.uploads.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, uploaded: true } : candidate),
+              };
+              await prepared({ pendingUpload: uploadState });
+              sending = { ...sending, pendingUpload: uploadState };
+            }
+            const next = { imageKeys: uploadState.uploads.map(entry => entry.key), draftIds: [uploadState.draftId], pendingUpload: null };
             await prepared(next); sending = { ...sending, ...next };
           }
           if (await getAuthToken() !== token) throw new ApiRequestError("Your sign-in changed. The saved update is kept.", 409, undefined, "final submit", false, "STALE_ACCESS_REVISION");
@@ -141,6 +175,7 @@ export async function syncConsumerUpdateQueue() {
         },
         cleanup: async value => { deleteReportEvidence(`consumer-update-${value.id}`); },
       });
+      if (result.errorCode === "STALE_ACCESS_REVISION" || await getAuthToken() !== token) break;
     }
     return listConsumerUpdates(scope);
   });
