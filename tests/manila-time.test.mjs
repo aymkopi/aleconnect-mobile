@@ -178,3 +178,24 @@ test("formats advisory interruption ranges against the Manila calendar", () => {
     null,
   );
 });
+
+test("loads and formats relative time without Intl.RelativeTimeFormat (Hermes safety)", async () => {
+  const original = Intl.RelativeTimeFormat;
+  Object.defineProperty(Intl, "RelativeTimeFormat", {
+    value: undefined,
+    configurable: true,
+    writable: true,
+  });
+  try {
+    const mod = await import(`../src/utils/manila-time.ts?no-rtf=${Date.now()}`);
+    const ref = new Date("2026-08-13T00:00:00.000Z");
+    assert.equal(mod.formatManilaRelativeTime("2026-08-13T00:30:00.000Z", ref), "in 30 minutes");
+    assert.equal(mod.formatManilaRelativeTime("2026-08-12T00:00:00.000Z", ref), "yesterday");
+  } finally {
+    Object.defineProperty(Intl, "RelativeTimeFormat", {
+      value: original,
+      configurable: true,
+      writable: true,
+    });
+  }
+});

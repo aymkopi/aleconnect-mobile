@@ -232,9 +232,28 @@ export function formatManilaAdvisoryInterruptionRange(
   return null;
 }
 
-const manilaRelativeTimeFormatter = new Intl.RelativeTimeFormat(MANILA_LOCALE, {
-  numeric: "auto",
-});
+let manilaRelativeTimeFormatter: Intl.RelativeTimeFormat | null | undefined;
+
+function getManilaRelativeTimeFormatter() {
+  if (manilaRelativeTimeFormatter === undefined) {
+    manilaRelativeTimeFormatter =
+      typeof Intl !== "undefined" && typeof Intl.RelativeTimeFormat === "function"
+        ? new Intl.RelativeTimeFormat(MANILA_LOCALE, { numeric: "auto" })
+        : null;
+  }
+  return manilaRelativeTimeFormatter;
+}
+
+function formatRelativeUnit(value: number, unit: Intl.RelativeTimeFormatUnit) {
+  const formatter = getManilaRelativeTimeFormatter();
+  if (formatter) return formatter.format(value, unit);
+  if (unit === "day" && value === 0) return "today";
+  if (unit === "day" && value === 1) return "tomorrow";
+  if (unit === "day" && value === -1) return "yesterday";
+  const amount = Math.abs(value);
+  const label = amount === 1 ? unit : `${unit}s`;
+  return value < 0 ? `${amount} ${label} ago` : `in ${amount} ${label}`;
+}
 
 export function formatManilaRelativeTime(
   value: string,
@@ -244,12 +263,12 @@ export function formatManilaRelativeTime(
   if (!date || Number.isNaN(reference.getTime())) return "Date unavailable";
 
   const seconds = Math.round((date.getTime() - reference.getTime()) / 1_000);
-  if (Math.abs(seconds) < 60) return manilaRelativeTimeFormatter.format(seconds, "second");
+  if (Math.abs(seconds) < 60) return formatRelativeUnit(seconds, "second");
   const minutes = Math.round(seconds / 60);
-  if (Math.abs(minutes) < 60) return manilaRelativeTimeFormatter.format(minutes, "minute");
+  if (Math.abs(minutes) < 60) return formatRelativeUnit(minutes, "minute");
   const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return manilaRelativeTimeFormatter.format(hours, "hour");
-  return manilaRelativeTimeFormatter.format(Math.round(hours / 24), "day");
+  if (Math.abs(hours) < 24) return formatRelativeUnit(hours, "hour");
+  return formatRelativeUnit(Math.round(hours / 24), "day");
 }
 
 export function isApiInstantExpired(value: string, reference = new Date()) {
